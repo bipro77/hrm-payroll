@@ -14,6 +14,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 @Configuration
 @RequiredArgsConstructor
@@ -28,16 +29,47 @@ public class DataLoader {
         return args -> {
 
             // ===== USER SEED =====
-            if (!userRepository.existsByUsername("admin")) {
+            Optional<User> adminUser = userRepository.findByUsername("admin");
+
+            if (adminUser.isEmpty()) {
 
                 User admin = User.builder()
                         .username("admin")
                         .email("admin@gmail.com")
                         .password(passwordEncoder.encode("admin"))
                         .role(Role.ADMIN)
+                        .enabled(true)
+                        .active(true)
                         .build();
 
                 userRepository.save(admin);
+            } else {
+                User admin = adminUser.get();
+                boolean changed = false;
+
+                if (!passwordEncoder.matches("admin", admin.getPassword())) {
+                    admin.setPassword(passwordEncoder.encode("admin"));
+                    changed = true;
+                }
+
+                if (!admin.isEnabled()) {
+                    admin.setEnabled(true);
+                    changed = true;
+                }
+
+                if (!admin.isActive()) {
+                    admin.setActive(true);
+                    changed = true;
+                }
+
+                if (admin.getRole() != Role.ADMIN) {
+                    admin.setRole(Role.ADMIN);
+                    changed = true;
+                }
+
+                if (changed) {
+                    userRepository.save(admin);
+                }
             }
 
             // ===== EMPLOYEE SEED =====
