@@ -8,6 +8,7 @@ import {
   CNavItem,
   CNavLink,
 } from "@coreui/react";
+import { clearAuthSession } from "../auth/authStorage";
 
 interface AppHeaderProps {
   onSidebarToggle: () => void;
@@ -17,7 +18,7 @@ const AppHeader = ({ onSidebarToggle }: AppHeaderProps) => {
   const navigate = useNavigate();
 
   const handleLogout = () => {
-    localStorage.removeItem("token");
+    clearAuthSession();
     navigate("/login", { replace: true });
   };
 

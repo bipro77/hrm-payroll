@@ -39,6 +39,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
      */
     Optional<User> findByUsername(String username);
 
+    Optional<User> findByEmail(String email);
+
     /**
      * Checks whether a user exists by username.
      *
@@ -59,5 +61,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
      * @return true if user exists, false otherwise
      */
     boolean existsByUsername(String username);
+
+    boolean existsByEmail(String email);
 
 }

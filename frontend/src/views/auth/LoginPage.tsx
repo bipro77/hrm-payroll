@@ -1,94 +1,167 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import API from "../../api/axios";
+import { useMemo, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import {
+  CAlert,
+  CButton,
+  CCard,
+  CCardBody,
+  CCol,
+  CContainer,
+  CForm,
+  CFormInput,
+  CInputGroup,
+  CInputGroupText,
+  CRow,
+  CSpinner,
+} from "@coreui/react";
+import { login } from "../../auth/authService";
+
+interface LocationState {
+  from?: {
+    pathname?: string;
+  };
+}
+
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const locationState = location.state as LocationState | null;
 
-  const [form, setForm] = useState({
-    username: "",
-    password: "",
-  });
+  const redirectTo = locationState?.from?.pathname || "/employees";
 
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [validated, setValidated] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  /**
-   * Handle input change
-   */
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setForm({
-      ...form,
-      [e.target.name]: e.target.value,
-    });
-  };
+  const usernameError = useMemo(() => {
+    const value = username.trim();
 
-  /**
-   * Handle form submit
-   */
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setLoading(true);
+    if (!value) {
+      return "Username or email is required.";
+    }
+
+    if (value.includes("@") && !emailPattern.test(value)) {
+      return "Enter a valid email address.";
+    }
+
+    return "";
+  }, [username]);
+
+  const passwordError = useMemo(() => {
+    if (!password) {
+      return "Password is required.";
+    }
+
+    if (password.length < 3) {
+      return "Password is too short.";
+    }
+
+    return "";
+  }, [password]);
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setValidated(true);
     setError("");
 
+    if (usernameError || passwordError) {
+      return;
+    }
+
     try {
-      const res = await API.post("/auth/login", form);
-
-      // 🔐 Save token
-      localStorage.setItem("token", res.data.token);
-
-      // 👉 Redirect
-      navigate("/employees");
-
+      setLoading(true);
+      await login({
+        username: username.trim(),
+        password,
+      });
+      navigate(redirectTo, { replace: true });
     } catch (err: any) {
-      console.error(err);
+      const message =
+        err?.response?.data?.message ||
+        (err?.code === "ECONNABORTED"
+          ? "The server took too long to respond."
+          : "Unable to sign in right now.");
 
-      setError(
-        err?.response?.data?.message || "Login failed"
-      );
+      setError(message);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div style={{ maxWidth: "400px", margin: "50px auto" }}>
-      <h2>Login</h2>
+    <div className="min-vh-100 d-flex align-items-center bg-body-tertiary py-4">
+      <CContainer>
+        <CRow className="justify-content-center">
+          <CCol xs={12} sm={10} md={7} lg={5} xl={4}>
+            <CCard className="border-0 shadow-sm">
+              <CCardBody className="p-4">
+                <div className="mb-4">
+                  <h1 className="h3 mb-1">HRM Payroll</h1>
+                  <p className="text-body-secondary mb-0">Sign in to continue</p>
+                </div>
 
-      <form onSubmit={handleSubmit}>
-        <div>
-          <input
-            name="username"
-            placeholder="Username"
-            value={form.username}
-            onChange={handleChange}
-            required
-          />
-        </div>
+                {error && (
+                  <CAlert color="danger" className="py-2" role="alert">
+                    {error}
+                  </CAlert>
+                )}
 
-        <div style={{ marginTop: "10px" }}>
-          <input
-            type="password"
-            name="password"
-            placeholder="Password"
-            value={form.password}
-            onChange={handleChange}
-            required
-          />
-        </div>
+                <CForm noValidate validated={validated} onSubmit={handleSubmit}>
+                  <div className="mb-3">
+                    <CInputGroup>
+                      <CInputGroupText>@</CInputGroupText>
+                      <CFormInput
+                        autoComplete="username"
+                        disabled={loading}
+                        feedbackInvalid={usernameError}
+                        invalid={validated && Boolean(usernameError)}
+                        name="username"
+                        onChange={(event) => setUsername(event.target.value)}
+                        placeholder="Username or email"
+                        required
+                        value={username}
+                      />
+                    </CInputGroup>
+                  </div>
 
-        <div style={{ marginTop: "15px" }}>
-          <button type="submit" disabled={loading}>
-            {loading ? "Logging in..." : "Login"}
-          </button>
-        </div>
-      </form>
+                  <div className="mb-4">
+                    <CInputGroup>
+                      <CInputGroupText>*</CInputGroupText>
+                      <CFormInput
+                        autoComplete="current-password"
+                        disabled={loading}
+                        feedbackInvalid={passwordError}
+                        invalid={validated && Boolean(passwordError)}
+                        name="password"
+                        onChange={(event) => setPassword(event.target.value)}
+                        placeholder="Password"
+                        required
+                        type="password"
+                        value={password}
+                      />
+                    </CInputGroup>
+                  </div>
 
-      {error && (
-        <p style={{ color: "red", marginTop: "10px" }}>
-          {error}
-        </p>
-      )}
+                  <CButton color="primary" className="w-100" type="submit" disabled={loading}>
+                    {loading ? (
+                      <>
+                        <CSpinner size="sm" className="me-2" />
+                        Signing in
+                      </>
+                    ) : (
+                      "Sign in"
+                    )}
+                  </CButton>
+                </CForm>
+              </CCardBody>
+            </CCard>
+          </CCol>
+        </CRow>
+      </CContainer>
     </div>
   );
 }

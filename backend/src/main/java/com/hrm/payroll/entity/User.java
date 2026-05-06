@@ -57,7 +57,7 @@ public class User {
     @Column(nullable = false)
     private String password;
 
-    //@Column(nullable = false, unique = true, length = 100)
+    @Column(nullable = false, unique = true, length = 120)
     private String email;
 
     /**
@@ -82,6 +82,7 @@ public class User {
      * Controls authentication eligibility.
      * Used to disable login without deleting user.
      */
+    @Builder.Default
     @Column(nullable = false)
     private boolean enabled = true;
 
@@ -95,5 +96,6 @@ public class User {
      * Business-level active flag (independent of authentication).
      * Useful for soft-deactivation in domain logic.
      */
+    @Builder.Default
     private boolean active = true;
 }

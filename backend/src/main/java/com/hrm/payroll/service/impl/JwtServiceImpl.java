@@ -21,27 +21,22 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class JwtServiceImpl implements JwtService {
 
-    // 🔐 Base64 encoded secret (application.properties)
     @Value("${jwt.secret}")
-    private String SECRET_KEY;
+    private String secretKey;
+
+    @Value("${jwt.expiration-ms:36000000}")
+    private long expirationMs;
 
     private SecretKey key;
 
-    private static final long EXPIRATION_TIME = 1000 * 60 * 60 * 10; // 10 hours
-
-    // 🔑 Initialize signing key
     @PostConstruct
     public void init() {
-        byte[] keyBytes = Decoders.BASE64.decode(SECRET_KEY);
+        byte[] keyBytes = Decoders.BASE64.decode(secretKey);
         this.key = Keys.hmacShaKeyFor(keyBytes);
     }
 
-    // =========================================
-    // 🔐 TOKEN GENERATION
-    // =========================================
     @Override
     public String generateToken(String username, String role) {
-
         Map<String, Object> claims = new HashMap<>();
         claims.put("role", role);
 
@@ -49,14 +44,16 @@ public class JwtServiceImpl implements JwtService {
                 .claims(claims)
                 .subject(username)
                 .issuedAt(new Date())
-                .expiration(new Date(System.currentTimeMillis() + EXPIRATION_TIME))
+                .expiration(new Date(System.currentTimeMillis() + expirationMs))
                 .signWith(key)
                 .compact();
     }
 
-    // =========================================
-    // 🔍 EXTRACTION
-    // =========================================
+    @Override
+    public long getExpirationSeconds() {
+        return expirationMs / 1000;
+    }
+
     @Override
     public String extractUsername(String token) {
         return extractAllClaims(token).getSubject();
@@ -68,29 +65,20 @@ public class JwtServiceImpl implements JwtService {
         return role != null ? role : "USER";
     }
 
-    // =========================================
-    // 🔎 VALIDATION (SECURE VERSION)
-    // =========================================
     @Override
     public boolean validateToken(String token, String username) {
         try {
             Claims claims = extractAllClaims(token);
-
             String extractedUsername = claims.getSubject();
             Date expiration = claims.getExpiration();
 
-            return extractedUsername.equals(username)
-                    && expiration.after(new Date());
-
+            return extractedUsername.equals(username) && expiration.after(new Date());
         } catch (Exception e) {
-            log.error("JWT validation failed: {}", e.getMessage());
+            log.warn("JWT validation failed: {}", e.getMessage());
             return false;
         }
     }
 
-    // =========================================
-    // 🔧 INTERNAL HELPER
-    // =========================================
     private Claims extractAllClaims(String token) {
         return Jwts.parser()
                 .verifyWith(key)
