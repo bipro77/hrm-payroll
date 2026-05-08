@@ -1,0 +1,72 @@
+# =========================
+# IntelliJ IDEA
+# =========================
+.idea/
+*.iml
+
+# =========================
+# Java / Spring Boot
+# =========================
+target/
+*.class
+*.jar
+*.war
+logs/
+*.log
+
+# =========================
+# Maven
+# =========================
+.mvn/
+dependency-reduced-pom.xml
+
+# =========================
+# React / Node.js
+# =========================
+node_modules/
+dist/
+build/
+coverage/
+
+# =========================
+# Environment Variables
+# =========================
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# =========================
+# Aider
+# =========================
+.aider*
+.aider.chat.history.md
+.aider.input.history
+.aider.tags.cache.v3
+.aider.model.metadata.json
+
+# =========================
+# Python / Virtual Environment
+# =========================
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# =========================
+# OS Files
+# =========================
+.DS_Store
+Thumbs.db
+
+# =========================
+# VS Code
+# =========================
+.vscode/
+
+# =========================
+# Temporary Files
+# =========================
+tmp/
+temp/
