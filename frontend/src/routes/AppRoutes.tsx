@@ -1,6 +1,7 @@
 import { Routes, Route, Navigate } from "react-router-dom";
 import EmployeePage from "../views/employees/EmployeePage";
 import LoginPage from "../views/auth/LoginPage";
+import DashboardPage from "../views/dashboard/DashboardPage";
 import DefaultLayout from "../layout/DefaultLayout";
 import ProtectedRoute from "./ProtectedRoute";
 
@@ -17,7 +18,8 @@ const AppRoutes = () => {
           </ProtectedRoute>
         }
       >
-        <Route index element={<Navigate to="/employees" replace />} />
+        <Route index element={<Navigate to="/dashboard" replace />} />
+        <Route path="dashboard" element={<DashboardPage />} />
         <Route path="employees" element={<EmployeePage />} />
       </Route>
 

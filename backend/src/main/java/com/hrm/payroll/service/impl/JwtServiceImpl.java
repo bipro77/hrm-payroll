@@ -1,5 +1,6 @@
 package com.hrm.payroll.service.impl;
 
+import com.hrm.payroll.entity.Role;
 import com.hrm.payroll.service.JwtService;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
@@ -62,7 +63,7 @@ public class JwtServiceImpl implements JwtService {
     @Override
     public String extractRole(String token) {
         String role = extractAllClaims(token).get("role", String.class);
-        return role != null ? role : "USER";
+        return role != null ? role : Role.EMPLOYEE.name();
     }
 
     @Override

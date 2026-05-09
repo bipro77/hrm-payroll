@@ -8,13 +8,19 @@ import com.hrm.payroll.entity.User;
 import com.hrm.payroll.exception.AuthenticationFailedException;
 import com.hrm.payroll.exception.DuplicateResourceException;
 import com.hrm.payroll.repository.UserRepository;
+import com.hrm.payroll.security.RoleSecurityService;
 import com.hrm.payroll.service.impl.AuthServiceImpl;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -30,13 +36,20 @@ class AuthServiceImplTest {
     private final JwtService jwtService = mock(JwtService.class);
     private final UserRepository userRepository = mock(UserRepository.class);
     private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
+    private final RoleSecurityService roleSecurityService = new RoleSecurityService();
 
     private final AuthServiceImpl authService = new AuthServiceImpl(
             authenticationManager,
             jwtService,
             userRepository,
-            passwordEncoder
+            passwordEncoder,
+            roleSecurityService
     );
+
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
+    }
 
     @Test
     void loginReturnsJwtForValidCredentials() {
@@ -86,12 +99,34 @@ class AuthServiceImplTest {
         request.setUsername("employee");
         request.setEmail("employee@example.com");
         request.setPassword("Password1!");
-        request.setRole(Role.USER);
+        request.setRole(Role.EMPLOYEE);
 
         when(userRepository.existsByUsername("employee")).thenReturn(true);
 
         assertThatThrownBy(() -> authService.register(request))
                 .isInstanceOf(DuplicateResourceException.class)
                 .hasMessage("Username already exists");
+    }
+
+    @Test
+    void registerRejectsAdminCreationByAdmin() {
+        RegisterRequest request = new RegisterRequest();
+        request.setUsername("new-admin");
+        request.setEmail("new-admin@example.com");
+        request.setPassword("Password1!");
+        request.setRole(Role.ADMIN);
+
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(
+                        "admin",
+                        null,
+                        List.of(new SimpleGrantedAuthority(Role.ADMIN.authority()))
+                )
+        );
+
+        assertThatThrownBy(() -> authService.register(request))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessage("Current user cannot create requested role: ADMIN");
+
     }
 }

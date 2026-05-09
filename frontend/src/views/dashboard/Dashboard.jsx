@@ -3,6 +3,7 @@ import classNames from 'classnames'
 
 import {
   CAvatar,
+  CBadge,
   CButton,
   CButtonGroup,
   CCard,
@@ -53,8 +54,19 @@ import avatar6 from 'src/assets/images/avatars/6.jpg'
 import WidgetsBrand from '../widgets/WidgetsBrand'
 import WidgetsDropdown from '../widgets/WidgetsDropdown'
 import MainChart from './MainChart'
+import { getAuthSession } from '../../auth/authStorage'
+
+const roleLabels = {
+  SUPER_ADMIN: 'Super Admin',
+  ADMIN: 'Admin',
+  HR_MANAGER: 'HR Manager',
+  EMPLOYEE: 'Employee',
+}
 
 const Dashboard = () => {
+  const session = getAuthSession()
+  const roleLabel = session?.role ? roleLabels[session.role] || session.role : 'Unknown'
+
   const progressExample = [
     { title: 'Visits', value: '29.703 Users', percent: 40, color: 'success' },
     { title: 'Unique', value: '24.093 Users', percent: 20, color: 'info' },
@@ -178,6 +190,21 @@ const Dashboard = () => {
 
   return (
     <>
+      <CRow className="mb-4">
+        <CCol xs={12}>
+          <CCard>
+            <CCardBody className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+              <div>
+                <div className="text-body-secondary small">Signed in as</div>
+                <div className="fs-5 fw-semibold">{session?.username || 'Unknown user'}</div>
+              </div>
+              <CBadge color="primary" className="px-3 py-2 align-self-start align-self-md-center">
+                {roleLabel}
+              </CBadge>
+            </CCardBody>
+          </CCard>
+        </CCol>
+      </CRow>
       <WidgetsDropdown className="mb-4" />
       <CCard className="mb-4">
         <CCardBody>

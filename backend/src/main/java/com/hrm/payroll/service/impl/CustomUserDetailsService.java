@@ -29,7 +29,7 @@ public class CustomUserDetailsService implements UserDetailsService {
                 true,
                 true,
                 Collections.singletonList(
-                        new SimpleGrantedAuthority("ROLE_" + user.getRole().name())
+                        new SimpleGrantedAuthority(user.getRole().authority())
                 )
         );
     }

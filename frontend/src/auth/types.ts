@@ -1,4 +1,4 @@
-export type Role = "ADMIN" | "USER";
+export type Role = "SUPER_ADMIN" | "ADMIN" | "HR_MANAGER" | "EMPLOYEE";
 
 export interface LoginRequest {
   username: string;

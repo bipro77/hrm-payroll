@@ -1,5 +1,6 @@
 package com.hrm.payroll.config;
 
+import com.hrm.payroll.entity.Role;
 import com.hrm.payroll.security.JwtAuthFilter;
 import com.hrm.payroll.service.impl.CustomUserDetailsService;
 import jakarta.servlet.http.HttpServletResponse;
@@ -61,28 +62,31 @@ public class SecurityConfig {
 
                         // Public APIs
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/auth/register").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/auth/register")
+                        .hasAnyRole(Role.USER_REGISTRATION_ROLES)
 
                         // Admin endpoints
-                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/admin/**")
+                        .hasAnyRole(Role.ADMINISTRATION_ROLES)
 
-                        // User + Admin endpoints
-                        .requestMatchers("/api/user/**").hasAnyRole("USER", "ADMIN")
+                        // User-facing endpoints
+                        .requestMatchers("/api/user/**")
+                        .hasAnyRole(Role.EMPLOYEE_READ_ROLES)
 
                         // Employee APIs
-                        // Read → USER + ADMIN
+                        // Read: every authenticated role
                         .requestMatchers(HttpMethod.GET, "/api/employees/**")
-                        .hasAnyRole("USER", "ADMIN")
+                        .hasAnyRole(Role.EMPLOYEE_READ_ROLES)
 
-                        // Write → ADMIN only
+                        // Write: administrative and HR roles
                         .requestMatchers(HttpMethod.POST, "/api/employees/**")
-                        .hasRole("ADMIN")
+                        .hasAnyRole(Role.EMPLOYEE_WRITE_ROLES)
 
                         .requestMatchers(HttpMethod.PUT, "/api/employees/**")
-                        .hasRole("ADMIN")
+                        .hasAnyRole(Role.EMPLOYEE_WRITE_ROLES)
 
                         .requestMatchers(HttpMethod.DELETE, "/api/employees/**")
-                        .hasRole("ADMIN")
+                        .hasAnyRole(Role.EMPLOYEE_DELETE_ROLES)
 
                         .anyRequest().authenticated()
                 )

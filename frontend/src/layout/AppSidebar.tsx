@@ -25,13 +25,18 @@ const AppSidebar = ({ visible, onVisibleChange }: AppSidebarProps) => {
       onVisibleChange={onVisibleChange}
     >
       <CSidebarHeader className="border-bottom">
-        <CSidebarBrand as={NavLink} to="/employees" className="text-decoration-none">
+        <CSidebarBrand as={NavLink} to="/dashboard" className="text-decoration-none">
           HRM Payroll
         </CSidebarBrand>
       </CSidebarHeader>
 
       <CSidebarNav>
         <CNavTitle>Management</CNavTitle>
+        <CNavItem>
+          <CNavLink as={NavLink} to="/dashboard">
+            Dashboard
+          </CNavLink>
+        </CNavItem>
         <CNavItem>
           <CNavLink as={NavLink} to="/employees">
             Employees

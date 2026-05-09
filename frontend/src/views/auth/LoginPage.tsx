@@ -29,7 +29,7 @@ export default function LoginPage() {
   const location = useLocation();
   const locationState = location.state as LocationState | null;
 
-  const redirectTo = locationState?.from?.pathname || "/employees";
+  const redirectTo = locationState?.from?.pathname || "/dashboard";
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
