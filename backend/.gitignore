@@ -1,8 +1,10 @@
 HELP.md
+
 target/
-.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
+
+.mvn/wrapper/maven-wrapper.jar
 
 ### STS ###
 .apt_generated
@@ -14,7 +16,7 @@ target/
 .sts4-cache
 
 ### IntelliJ IDEA ###
-.idea
+.idea/
 *.iws
 *.iml
 *.ipr
@@ -25,6 +27,7 @@ target/
 /dist/
 /nbdist/
 /.nb-gradle/
+
 build/
 !**/src/main/**/build/
 !**/src/test/**/build/
@@ -32,11 +35,25 @@ build/
 ### VS Code ###
 .vscode/
 
+### Logs ###
 *.log
+
+### Compiled Files ###
 *.class
+
+### Packaged Files ###
 *.jar
+*.war
+*.ear
 
-.idea/
-*.iml
+### Environment Files ###
+.env
+.env.*
 
+### Local Spring Config ###
+application-local.properties
 application-dev.properties
+
+### OS Files ###
+.DS_Store
+Thumbs.db
