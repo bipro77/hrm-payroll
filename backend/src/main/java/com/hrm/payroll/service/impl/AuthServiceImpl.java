@@ -9,6 +9,7 @@ import com.hrm.payroll.entity.User;
 import com.hrm.payroll.exception.AuthenticationFailedException;
 import com.hrm.payroll.exception.DuplicateResourceException;
 import com.hrm.payroll.repository.UserRepository;
+import com.hrm.payroll.security.RoleSecurityService;
 import com.hrm.payroll.service.AuthService;
 import com.hrm.payroll.service.JwtService;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +34,7 @@ public class AuthServiceImpl implements AuthService {
     private final JwtService jwtService;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final RoleSecurityService roleSecurityService;
 
     @Override
     @Transactional(readOnly = true)
@@ -106,19 +108,10 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private void assertCanCreateRole(Role role) {
-        if (role != Role.ADMIN) {
-            return;
-        }
-
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 
-        boolean currentUserIsAdmin = authentication != null
-                && authentication.isAuthenticated()
-                && authentication.getAuthorities().stream()
-                .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
-
-        if (!currentUserIsAdmin) {
-            throw new AccessDeniedException("Only admins can create admin users");
+        if (!roleSecurityService.canCreateRole(authentication, role)) {
+            throw new AccessDeniedException("Current user cannot create requested role: " + role.name());
         }
     }
 

@@ -7,7 +7,6 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.*;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -34,7 +33,7 @@ public class EmployeeController {
      * Creates a new employee.
      *
      * Access:
-     * - Restricted via security configuration (ADMIN recommended)
+     * - Restricted via security configuration
      */
     @PostMapping
     public ResponseEntity<EmployeeDto> createEmployee(
@@ -46,12 +45,11 @@ public class EmployeeController {
     /**
      * Retrieves paginated employee list.
      * Access:
-     * - ADMIN only (sensitive bulk data exposure)
+     * - Every authenticated role
      * Notes:
      * - Supports pagination and dynamic sorting
      */
     @GetMapping
-    @PreAuthorize("hasRole('ADMIN')")
     public PagedResponse<EmployeeDto> getEmployees(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "5") int size,
@@ -74,7 +72,7 @@ public class EmployeeController {
      * Retrieves a single employee by ID.
      *
      * Access:
-     * - USER / ADMIN (controlled via security config)
+     * - Every authenticated role
      */
     @GetMapping("/{id}")
     public ResponseEntity<EmployeeDto> getEmployee(
@@ -87,7 +85,7 @@ public class EmployeeController {
      * Updates an existing employee.
      *
      * Access:
-     * - ADMIN only (data integrity protection)
+     * - SUPER_ADMIN / ADMIN / HR_MANAGER
      */
     @PutMapping("/{id}")
     public ResponseEntity<EmployeeDto> updateEmployee(
@@ -103,7 +101,7 @@ public class EmployeeController {
      * Deletes an employee.
      *
      * Access:
-     * - ADMIN only (destructive operation)
+     * - SUPER_ADMIN / ADMIN
      *
      * Returns:
      * - 204 No Content on success

@@ -61,7 +61,7 @@ public class User {
     private String email;
 
     /**
-     * Role used for authorization (e.g., ROLE_ADMIN, ROLE_USER).
+     * Role used for authorization (for example, ROLE_ADMIN).
      * Stored as string to ensure stability across enum changes.
      */
     @Enumerated(EnumType.STRING)

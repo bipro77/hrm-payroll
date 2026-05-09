@@ -96,7 +96,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             String role) {
 
         SimpleGrantedAuthority authority =
-                new SimpleGrantedAuthority("ROLE_" + role);
+                new SimpleGrantedAuthority(com.hrm.payroll.entity.Role.AUTHORITY_PREFIX + role);
 
         UsernamePasswordAuthenticationToken authToken =
                 new UsernamePasswordAuthenticationToken(
