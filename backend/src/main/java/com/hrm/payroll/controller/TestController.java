@@ -16,6 +16,6 @@ public class TestController {
 
     @GetMapping("/greeting")
     public String greeting(@RequestParam(defaultValue = "User") String name) {
-        return "Hello, " + name + "! Welcome to the HRM Payroll System.";
+        return "Hey, " + name + "! Welcome to the HRM Payroll System.";
     }
 }
