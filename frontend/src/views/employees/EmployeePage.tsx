@@ -20,9 +20,9 @@ import {
   CModalHeader,
   CModalTitle,
   CSpinner,
-  CIcon,
 } from "@coreui/react";
-import { cilPencil, cilView, cilTrash } from "@coreui/icons";
+import { CIcon } from "@coreui/icons-react";
+import { cilPencil, cilTrash } from "@coreui/icons";
 
 interface Employee {
   id: number;
@@ -100,7 +100,7 @@ export default function EmployeePage() {
   };
 
   const closeEditModal = () => {
-    setEdit,Employee(null);
+    setEditEmployee(null);
     setForm(emptyForm);
   };
 
@@ -166,11 +166,6 @@ export default function EmployeePage() {
     }
   };
 
-  const handleView = (employee: Employee) => {
-    // Implement view functionality (e.g., navigate to employee details)
-    alert(`Viewing employee: ${employee.name}`);
-  };
-
   return (
     <>
       <CCard>
@@ -217,13 +212,6 @@ export default function EmployeePage() {
                           onClick={() => openEditModal(emp)}
                         >
                           <CIcon icon={cilPencil} />
-                        </CButton>
-                        <CButton
-                          size="sm"
-                          color="secondary"
-                          onClick={() => handleView(emp)}
-                        >
-                          <CIcon icon={cilView} />
                         </CButton>
                         <CButton
                           size="sm"

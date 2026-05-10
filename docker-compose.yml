@@ -9,9 +9,11 @@ services:
       POSTGRES_USER: ${DB_USER}
       POSTGRES_PASSWORD: ${DB_PASS}
     ports:
-      - "5432:5432"   # optional (remove in strict production)
+      - "5432:5432"
     volumes:
       - hrm_db_data:/var/lib/postgresql/data
+    networks:
+      - backend-net
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USER}"]
       interval: 10s
@@ -23,7 +25,9 @@ services:
     container_name: redis
     restart: always
     ports:
-      - "6379:6379"   # optional (remove in strict production)
+      - "6379:6379"
+    networks:
+      - backend-net
 
   backend:
     build:
@@ -35,8 +39,9 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
-    ports:
-      - "8080:8080"
+    networks:
+      - backend-net
+      - frontend-net
     environment:
       SPRING_PROFILES_ACTIVE: prod
 
@@ -47,6 +52,8 @@ services:
       DB_USER: ${DB_USER}
       DB_PASS: ${DB_PASS}
 
+      JWT_SECRET: ${JWT_SECRET}
+
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
 
@@ -56,9 +63,17 @@ services:
     container_name: hrm-frontend
     restart: always
     ports:
-      - "3000:80"
+      - "80:80"
     depends_on:
       - backend
+    networks:
+      - frontend-net
+
+networks:
+  backend-net:
+    driver: bridge
+  frontend-net:
+    driver: bridge
 
 volumes:
   hrm_db_data:
