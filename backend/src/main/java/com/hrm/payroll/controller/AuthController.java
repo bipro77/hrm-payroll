@@ -1,7 +1,11 @@
 package com.hrm.payroll.controller;
 
 import com.hrm.payroll.dto.*;
-import com.hrm.payroll.service.impl.AuthServiceImpl;
+import com.hrm.payroll.exception.AuthenticationFailedException;
+import com.hrm.payroll.security.CookieHelper;
+import com.hrm.payroll.service.AuthService;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -13,15 +17,59 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class AuthController {
 
-    private final AuthServiceImpl authService;
+    private final AuthService authService;
+    private final CookieHelper cookieHelper;
 
     @PostMapping("/login")
-    public ResponseEntity<AuthResponse> login(@Valid @RequestBody AuthRequest request) {
-        return ResponseEntity.ok(authService.login(request));
+    public ResponseEntity<AuthResponse> login(
+            @Valid @RequestBody AuthRequest request,
+            HttpServletRequest httpRequest,
+            HttpServletResponse httpResponse) {
+
+        request.setClientIp(resolveClientIp(httpRequest));
+        return ResponseEntity.ok(authService.login(request, httpResponse));
+    }
+
+    @PostMapping("/refresh")
+    public ResponseEntity<RefreshResponse> refresh(
+            HttpServletRequest httpRequest,
+            HttpServletResponse httpResponse) {
+
+        String rawToken = cookieHelper.extractRefreshToken(httpRequest)
+                .orElseThrow(() -> new AuthenticationFailedException("Refresh token missing"));
+
+        return ResponseEntity.ok(authService.refresh(rawToken, httpResponse));
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<LogoutResponse> logout(
+            HttpServletRequest httpRequest,
+            HttpServletResponse httpResponse) {
+
+        String rawRefreshToken = cookieHelper.extractRefreshToken(httpRequest).orElse(null);
+        String accessToken = extractBearerToken(httpRequest);
+
+        return ResponseEntity.ok(authService.logout(rawRefreshToken, accessToken, httpResponse));
     }
 
     @PostMapping("/register")
     public ResponseEntity<RegisterResponse> register(@Valid @RequestBody RegisterRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
+    }
+
+    private String resolveClientIp(HttpServletRequest request) {
+        String forwarded = request.getHeader("X-Forwarded-For");
+        if (forwarded != null && !forwarded.isBlank()) {
+            return forwarded.split(",")[0].trim();
+        }
+        return request.getRemoteAddr();
+    }
+
+    private String extractBearerToken(HttpServletRequest request) {
+        String header = request.getHeader("Authorization");
+        if (header != null && header.startsWith("Bearer ")) {
+            return header.substring(7);
+        }
+        return null;
     }
 }

@@ -1,9 +1,28 @@
 import API from "../api/axios";
-import { saveAuthSession } from "./authStorage";
-import type { AuthResponse, LoginRequest } from "./types";
+import { clearAuthSession, saveAuthSession, updateAccessToken } from "./authStorage";
+import type { AuthResponse, LoginRequest, RefreshResponse } from "./types";
 
-export async function login(credentials: LoginRequest) {
+export async function login(credentials: LoginRequest): Promise<AuthResponse> {
   const response = await API.post<AuthResponse>("/auth/login", credentials);
   saveAuthSession(response.data);
   return response.data;
+}
+
+export async function refreshAccessToken(): Promise<RefreshResponse> {
+  // Credentials must be included so the browser sends the refreshToken cookie
+  const response = await API.post<RefreshResponse>(
+    "/auth/refresh",
+    {},
+    { withCredentials: true, _skipRefresh: true } as never
+  );
+  updateAccessToken(response.data.token, response.data.expiresIn);
+  return response.data;
+}
+
+export async function logout(): Promise<void> {
+  try {
+    await API.post("/auth/logout", {}, { withCredentials: true });
+  } finally {
+    clearAuthSession();
+  }
 }

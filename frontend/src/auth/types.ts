@@ -13,8 +13,14 @@ export interface AuthResponse {
   role: Role;
 }
 
-export interface AuthSession {
+export interface RefreshResponse {
   token: string;
+  tokenType: "Bearer";
+  expiresIn: number;
+}
+
+/** Only non-sensitive metadata kept in localStorage — token never leaves memory. */
+export interface AuthSession {
   username: string;
   role: Role;
   expiresAt: number;

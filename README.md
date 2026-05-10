@@ -59,7 +59,7 @@ The system focuses on scalable backend design, secure authentication, and mainta
 # Tech Stack
 
 ## Backend
-- Java 17+
+- Java 21
 - Spring Boot
 - Spring Security
 - JWT Authentication
@@ -73,7 +73,7 @@ The system focuses on scalable backend design, secure authentication, and mainta
 - React Router
 
 ## Database
-- MySQL
+- PostgreSQL
 
 ---
 
