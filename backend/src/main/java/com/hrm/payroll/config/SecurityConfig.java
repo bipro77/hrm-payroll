@@ -5,6 +5,7 @@ import com.hrm.payroll.security.JwtAuthFilter;
 import com.hrm.payroll.service.impl.CustomUserDetailsService;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -37,48 +38,43 @@ public class SecurityConfig {
     private final JwtAuthFilter jwtAuthFilter;
     private final CustomUserDetailsService userDetailsService;
 
+    @Value("${cors.allowed-origins:http://localhost:3000,http://localhost:5173}")
+    private String[] allowedOrigins;
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-
         http
-                // Stateless JWT-based security (no session)
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .sessionManagement(session ->
-                        session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
-                )
-
-                // Manual authentication provider (no @Bean → avoids warning)
+                        session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authenticationProvider(daoAuthenticationProvider())
-
-                // Centralized security exception handling
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(authenticationEntryPoint())
-                        .accessDeniedHandler(accessDeniedHandler())
-                )
-
-                // Role-based access control (RBAC)
+                        .accessDeniedHandler(accessDeniedHandler()))
                 .authorizeHttpRequests(auth -> auth
 
-                        // Public APIs
+                        // ── Public auth endpoints ────────────────────────────────────
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/refresh").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/logout").permitAll()
+
+                        // ── User registration ────────────────────────────────────────
                         .requestMatchers(HttpMethod.POST, "/api/auth/register")
                         .hasAnyRole(Role.USER_REGISTRATION_ROLES)
 
-                        // Admin endpoints
+                        // ── Admin endpoints ──────────────────────────────────────────
                         .requestMatchers("/api/admin/**")
                         .hasAnyRole(Role.ADMINISTRATION_ROLES)
 
-                        // User-facing endpoints
+                        // ── User-facing endpoints ────────────────────────────────────
                         .requestMatchers("/api/user/**")
                         .hasAnyRole(Role.EMPLOYEE_READ_ROLES)
 
-                        // Employee APIs
-                        // Read: every authenticated role
+                        // ── Employee APIs ────────────────────────────────────────────
                         .requestMatchers(HttpMethod.GET, "/api/employees/**")
                         .hasAnyRole(Role.EMPLOYEE_READ_ROLES)
 
-                        // Write: administrative and HR roles
                         .requestMatchers(HttpMethod.POST, "/api/employees/**")
                         .hasAnyRole(Role.EMPLOYEE_WRITE_ROLES)
 
@@ -90,26 +86,20 @@ public class SecurityConfig {
 
                         .anyRequest().authenticated()
                 )
-
-                // JWT filter before default authentication filter
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }
 
     @Bean
-    public AuthenticationManager authenticationManager(
-            AuthenticationConfiguration config) throws Exception {
+    public AuthenticationManager authenticationManager(AuthenticationConfiguration config) throws Exception {
         return config.getAuthenticationManager();
     }
 
     private DaoAuthenticationProvider daoAuthenticationProvider() {
-
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
-
         provider.setUserDetailsService(userDetailsService);
         provider.setPasswordEncoder(passwordEncoder());
-
         return provider;
     }
 
@@ -132,22 +122,15 @@ public class SecurityConfig {
 
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
-
         CorsConfiguration config = new CorsConfiguration();
-
-        config.setAllowedOrigins(List.of(
-                "http://localhost:3000",
-                "http://localhost:5173"
-        ));
+        config.setAllowedOrigins(List.of(allowedOrigins));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
+        // Required so the browser sends the refreshToken cookie on /api/auth/refresh
         config.setAllowCredentials(true);
 
-        UrlBasedCorsConfigurationSource source =
-                new UrlBasedCorsConfigurationSource();
-
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);
-
         return source;
     }
 

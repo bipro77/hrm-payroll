@@ -1,13 +1,15 @@
 package com.hrm.payroll.service;
 
-import com.hrm.payroll.dto.AuthRequest;
-import com.hrm.payroll.dto.AuthResponse;
-import com.hrm.payroll.dto.RegisterRequest;
-import com.hrm.payroll.dto.RegisterResponse;
+import com.hrm.payroll.dto.*;
+import jakarta.servlet.http.HttpServletResponse;
 
 public interface AuthService {
 
-    AuthResponse login(AuthRequest request);
+    AuthResponse login(AuthRequest request, HttpServletResponse response);
+
+    RefreshResponse refresh(String rawRefreshToken, HttpServletResponse response);
+
+    LogoutResponse logout(String rawRefreshToken, String accessToken, HttpServletResponse response);
 
     RegisterResponse register(RegisterRequest request);
 }

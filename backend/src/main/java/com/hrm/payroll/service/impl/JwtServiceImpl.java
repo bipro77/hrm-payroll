@@ -13,9 +13,11 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
+import java.time.Instant;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 
 @Slf4j
 @Service
@@ -25,7 +27,8 @@ public class JwtServiceImpl implements JwtService {
     @Value("${jwt.secret}")
     private String secretKey;
 
-    @Value("${jwt.expiration-ms:36000000}")
+    /** Default: 15 minutes. Keep short — refresh tokens handle long-lived sessions. */
+    @Value("${jwt.expiration-ms:900000}")
     private long expirationMs;
 
     private SecretKey key;
@@ -44,6 +47,7 @@ public class JwtServiceImpl implements JwtService {
         return Jwts.builder()
                 .claims(claims)
                 .subject(username)
+                .id(UUID.randomUUID().toString())   // JTI — enables per-token revocation
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + expirationMs))
                 .signWith(key)
@@ -67,13 +71,21 @@ public class JwtServiceImpl implements JwtService {
     }
 
     @Override
+    public String extractJti(String token) {
+        return extractAllClaims(token).getId();
+    }
+
+    @Override
+    public Instant extractExpiry(String token) {
+        return extractAllClaims(token).getExpiration().toInstant();
+    }
+
+    @Override
     public boolean validateToken(String token, String username) {
         try {
             Claims claims = extractAllClaims(token);
-            String extractedUsername = claims.getSubject();
-            Date expiration = claims.getExpiration();
-
-            return extractedUsername.equals(username) && expiration.after(new Date());
+            return claims.getSubject().equals(username)
+                    && claims.getExpiration().after(new Date());
         } catch (Exception e) {
             log.warn("JWT validation failed: {}", e.getMessage());
             return false;

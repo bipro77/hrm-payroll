@@ -1,6 +1,7 @@
 package com.hrm.payroll.security;
 
 import com.hrm.payroll.service.JwtService;
+import com.hrm.payroll.service.TokenBlacklistService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -24,10 +25,11 @@ import java.util.Collections;
 @RequiredArgsConstructor
 public class JwtAuthFilter extends OncePerRequestFilter {
 
-    private static final String AUTH_HEADER = "Authorization";
+    private static final String AUTH_HEADER   = "Authorization";
     private static final String BEARER_PREFIX = "Bearer ";
 
     private final JwtService jwtService;
+    private final TokenBlacklistService tokenBlacklist;
 
     @Override
     protected void doFilterInternal(
@@ -36,8 +38,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             @NonNull FilterChain filterChain)
             throws ServletException, IOException {
 
-        // Allow CORS preflight (OPTIONS) requests to bypass authentication.
-        // Browsers send OPTIONS before actual requests; blocking it results in 403 and CORS failure.
+        // Browsers send OPTIONS before actual requests; blocking it causes CORS failure.
         if (HttpMethod.OPTIONS.matches(request.getMethod())) {
             filterChain.doFilter(request, response);
             return;
@@ -46,26 +47,25 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         try {
             String token = extractToken(request);
 
-            // 🔹 No token → continue
             if (token == null) {
                 filterChain.doFilter(request, response);
                 return;
             }
 
-            // 🔹 Extract data from JWT
             String username = jwtService.extractUsername(token);
-            String role = jwtService.extractRole(token);
+            String role     = jwtService.extractRole(token);
+            String jti      = jwtService.extractJti(token);
 
-            // 🔹 Validate and set authentication
             if (username != null
                     && role != null
+                    && jti != null
                     && SecurityContextHolder.getContext().getAuthentication() == null
+                    && !tokenBlacklist.isBlacklisted(jti)          // revoked on logout
                     && jwtService.validateToken(token, username)) {
 
-                UsernamePasswordAuthenticationToken authToken =
-                        buildAuthentication(request, username, role);
-
-                SecurityContextHolder.getContext().setAuthentication(authToken);
+                SecurityContextHolder.getContext().setAuthentication(
+                        buildAuthentication(request, username, role)
+                );
             }
 
         } catch (Exception ex) {
@@ -75,40 +75,24 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
-    /**
-     * Extract token from Authorization header
-     */
     private String extractToken(HttpServletRequest request) {
-        String authHeader = request.getHeader(AUTH_HEADER);
-
-        if (authHeader != null && authHeader.startsWith(BEARER_PREFIX)) {
-            return authHeader.substring(BEARER_PREFIX.length());
-        }
-        return null;
+        String header = request.getHeader(AUTH_HEADER);
+        return (header != null && header.startsWith(BEARER_PREFIX))
+                ? header.substring(BEARER_PREFIX.length())
+                : null;
     }
 
-    /**
-     * Build Spring Security authentication object
-     */
     private UsernamePasswordAuthenticationToken buildAuthentication(
-            HttpServletRequest request,
-            String username,
-            String role) {
+            HttpServletRequest request, String username, String role) {
 
         SimpleGrantedAuthority authority =
                 new SimpleGrantedAuthority(com.hrm.payroll.entity.Role.AUTHORITY_PREFIX + role);
 
         UsernamePasswordAuthenticationToken authToken =
                 new UsernamePasswordAuthenticationToken(
-                        username,
-                        null,
-                        Collections.singletonList(authority)
-                );
+                        username, null, Collections.singletonList(authority));
 
-        authToken.setDetails(
-                new WebAuthenticationDetailsSource().buildDetails(request)
-        );
-
+        authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
         return authToken;
     }
 }

@@ -1,17 +1,17 @@
 package com.hrm.payroll.service.impl;
 
-import com.hrm.payroll.dto.AuthRequest;
-import com.hrm.payroll.dto.AuthResponse;
-import com.hrm.payroll.dto.RegisterRequest;
-import com.hrm.payroll.dto.RegisterResponse;
+import com.hrm.payroll.dto.*;
+import com.hrm.payroll.entity.RefreshToken;
 import com.hrm.payroll.entity.Role;
 import com.hrm.payroll.entity.User;
 import com.hrm.payroll.exception.AuthenticationFailedException;
 import com.hrm.payroll.exception.DuplicateResourceException;
 import com.hrm.payroll.repository.UserRepository;
+import com.hrm.payroll.security.CookieHelper;
+import com.hrm.payroll.security.LoginRateLimiter;
 import com.hrm.payroll.security.RoleSecurityService;
-import com.hrm.payroll.service.AuthService;
-import com.hrm.payroll.service.JwtService;
+import com.hrm.payroll.service.*;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.AccessDeniedException;
@@ -32,23 +32,35 @@ public class AuthServiceImpl implements AuthService {
 
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
+    private final RefreshTokenService refreshTokenService;
+    private final TokenBlacklistService tokenBlacklistService;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final RoleSecurityService roleSecurityService;
+    private final LoginRateLimiter rateLimiter;
+    private final CookieHelper cookieHelper;
 
     @Override
     @Transactional(readOnly = true)
-    public AuthResponse login(AuthRequest request) {
+    public AuthResponse login(AuthRequest request, HttpServletResponse response) {
         String username = request.getUsername().trim();
+        String ip = request.getClientIp();
+
+        if (!rateLimiter.isAllowed(ip)) {
+            log.warn("Rate limit exceeded for IP: {}", ip);
+            throw new AuthenticationFailedException("Too many login attempts — please try again later");
+        }
 
         try {
             authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(username, request.getPassword())
             );
         } catch (DisabledException ex) {
+            rateLimiter.recordFailure(ip);
             log.warn("Disabled account login attempt: {}", username);
             throw new AuthenticationFailedException("Account is disabled");
         } catch (BadCredentialsException ex) {
+            rateLimiter.recordFailure(ip);
             log.warn("Invalid login attempt: {}", username);
             throw new AuthenticationFailedException("Invalid username or password");
         }
@@ -60,15 +72,54 @@ public class AuthServiceImpl implements AuthService {
             throw new AuthenticationFailedException("Account is inactive");
         }
 
-        String token = jwtService.generateToken(user.getUsername(), user.getRole().name());
+        rateLimiter.recordSuccess(ip);
+
+        String accessToken = jwtService.generateToken(user.getUsername(), user.getRole().name());
+        RefreshToken refreshToken = refreshTokenService.create(user);
+
+        cookieHelper.addRefreshTokenCookie(response, refreshToken.getToken());
+
+        log.info("User logged in: {}", user.getUsername());
 
         return new AuthResponse(
-                token,
+                accessToken,
                 "Bearer",
                 jwtService.getExpirationSeconds(),
                 user.getUsername(),
                 user.getRole().name()
         );
+    }
+
+    @Override
+    @Transactional
+    public RefreshResponse refresh(String rawRefreshToken, HttpServletResponse response) {
+        RefreshToken rotated = refreshTokenService.rotate(rawRefreshToken);
+        User user = rotated.getUser();
+
+        String newAccessToken = jwtService.generateToken(user.getUsername(), user.getRole().name());
+        cookieHelper.addRefreshTokenCookie(response, rotated.getToken());
+
+        return new RefreshResponse(newAccessToken, "Bearer", jwtService.getExpirationSeconds());
+    }
+
+    @Override
+    @Transactional
+    public LogoutResponse logout(String rawRefreshToken, String accessToken, HttpServletResponse response) {
+        if (rawRefreshToken != null) {
+            refreshTokenService.revokeByToken(rawRefreshToken);
+        }
+
+        if (accessToken != null) {
+            try {
+                String jti = jwtService.extractJti(accessToken);
+                tokenBlacklistService.blacklist(jti, jwtService.extractExpiry(accessToken));
+            } catch (Exception ignored) {
+                // Malformed / already-expired token — nothing to blacklist
+            }
+        }
+
+        cookieHelper.clearRefreshTokenCookie(response);
+        return new LogoutResponse("Logged out successfully");
     }
 
     @Override
@@ -109,7 +160,6 @@ public class AuthServiceImpl implements AuthService {
 
     private void assertCanCreateRole(Role role) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-
         if (!roleSecurityService.canCreateRole(authentication, role)) {
             throw new AccessDeniedException("Current user cannot create requested role: " + role.name());
         }
@@ -119,7 +169,6 @@ public class AuthServiceImpl implements AuthService {
         if (username.contains("@")) {
             return userRepository.findByEmail(username.toLowerCase());
         }
-
         return userRepository.findByUsername(username);
     }
 }
