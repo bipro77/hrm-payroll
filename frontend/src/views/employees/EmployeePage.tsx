@@ -20,7 +20,9 @@ import {
   CModalHeader,
   CModalTitle,
   CSpinner,
+  CIcon,
 } from "@coreui/react";
+import { cilPencil, cilView, cilTrash } from "@coreui/icons";
 
 interface Employee {
   id: number;
@@ -98,7 +100,7 @@ export default function EmployeePage() {
   };
 
   const closeEditModal = () => {
-    setEditEmployee(null);
+    setEdit,Employee(null);
     setForm(emptyForm);
   };
 
@@ -164,6 +166,11 @@ export default function EmployeePage() {
     }
   };
 
+  const handleView = (employee: Employee) => {
+    // Implement view functionality (e.g., navigate to employee details)
+    alert(`Viewing employee: ${employee.name}`);
+  };
+
   return (
     <>
       <CCard>
@@ -209,7 +216,14 @@ export default function EmployeePage() {
                           className="me-2"
                           onClick={() => openEditModal(emp)}
                         >
-                          Edit
+                          <CIcon icon={cilPencil} />
+                        </CButton>
+                        <CButton
+                          size="sm"
+                          color="secondary"
+                          onClick={() => handleView(emp)}
+                        >
+                          <CIcon icon={cilView} />
                         </CButton>
                         <CButton
                           size="sm"
@@ -217,7 +231,9 @@ export default function EmployeePage() {
                           disabled={deletingId === emp.id}
                           onClick={() => handleDelete(emp)}
                         >
-                          {deletingId === emp.id ? "Deleting..." : "Delete"}
+                          {deletingId === emp.id ? "Deleting..." : (
+                            <CIcon icon={cilTrash} />
+                          )}
                         </CButton>
                       </CTableDataCell>
                     </CTableRow>
