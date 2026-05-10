@@ -43,7 +43,7 @@ public class AuthServiceImpl implements AuthService {
 
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public AuthResponse login(AuthRequest request, HttpServletResponse response) {
         String username = request.getUsername().trim();
         String ip = request.getClientIp();

@@ -3,13 +3,19 @@ package com.hrm.payroll.service;
 import com.hrm.payroll.dto.AuthRequest;
 import com.hrm.payroll.dto.AuthResponse;
 import com.hrm.payroll.dto.RegisterRequest;
+import com.hrm.payroll.entity.RefreshToken;
 import com.hrm.payroll.entity.Role;
+import com.hrm.payroll.service.RefreshTokenService;
+import com.hrm.payroll.service.TokenBlacklistService;
 import com.hrm.payroll.entity.User;
 import com.hrm.payroll.exception.AuthenticationFailedException;
 import com.hrm.payroll.exception.DuplicateResourceException;
 import com.hrm.payroll.repository.UserRepository;
+import com.hrm.payroll.security.CookieHelper;
+import com.hrm.payroll.security.LoginRateLimiter;
 import com.hrm.payroll.security.RoleSecurityService;
 import com.hrm.payroll.service.impl.AuthServiceImpl;
+import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.access.AccessDeniedException;
@@ -34,16 +40,25 @@ class AuthServiceImplTest {
 
     private final AuthenticationManager authenticationManager = mock(AuthenticationManager.class);
     private final JwtService jwtService = mock(JwtService.class);
+    private final RefreshTokenService refreshTokenService = mock(RefreshTokenService.class);
+    private final TokenBlacklistService tokenBlacklistService = mock(TokenBlacklistService.class);
     private final UserRepository userRepository = mock(UserRepository.class);
     private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
     private final RoleSecurityService roleSecurityService = new RoleSecurityService();
+    private final LoginRateLimiter rateLimiter = mock(LoginRateLimiter.class);
+    private final CookieHelper cookieHelper = mock(CookieHelper.class);
+    private final HttpServletResponse httpResponse = mock(HttpServletResponse.class);
 
     private final AuthServiceImpl authService = new AuthServiceImpl(
             authenticationManager,
             jwtService,
+            refreshTokenService,
+            tokenBlacklistService,
             userRepository,
             passwordEncoder,
-            roleSecurityService
+            roleSecurityService,
+            rateLimiter,
+            cookieHelper
     );
 
     @AfterEach
@@ -65,11 +80,13 @@ class AuthServiceImplTest {
                 .enabled(true)
                 .build();
 
+        when(rateLimiter.isAllowed(any())).thenReturn(true);
         when(userRepository.findByUsername("admin")).thenReturn(Optional.of(user));
         when(jwtService.generateToken("admin", "ADMIN")).thenReturn("jwt-token");
         when(jwtService.getExpirationSeconds()).thenReturn(36000L);
+        when(refreshTokenService.create(user)).thenReturn(RefreshToken.builder().token("rt").build());
 
-        AuthResponse response = authService.login(request);
+        AuthResponse response = authService.login(request, httpResponse);
 
         assertThat(response.getToken()).isEqualTo("jwt-token");
         assertThat(response.getTokenType()).isEqualTo("Bearer");
@@ -85,10 +102,11 @@ class AuthServiceImplTest {
                 .password("wrong")
                 .build();
 
+        when(rateLimiter.isAllowed(any())).thenReturn(true);
         when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
                 .thenThrow(new BadCredentialsException("Bad credentials"));
 
-        assertThatThrownBy(() -> authService.login(request))
+        assertThatThrownBy(() -> authService.login(request, httpResponse))
                 .isInstanceOf(AuthenticationFailedException.class)
                 .hasMessage("Invalid username or password");
     }
