@@ -4,12 +4,12 @@ public class TestController {
 
     @GetMapping("/hello")
     public String hello() {
-        return "Hey";
+        return "Hello";
     }
 
     @GetMapping("/greeting")
     public String greeting(@RequestParam(defaultValue = "User") String name) {
-        return String.format("Hey %s", name);
+        return String.format("Hello %s", name);
     }
 
     @GetMapping("/sum")
