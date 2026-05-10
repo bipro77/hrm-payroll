@@ -37,8 +37,7 @@ public class AuthServiceImpl implements AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final RoleSecurityService roleSecurityService;
-<<<<<<< HEAD
-=======
+
     private final LoginRateLimiter rateLimiter;
     private final CookieHelper cookieHelper;
 
@@ -163,10 +162,7 @@ public class AuthServiceImpl implements AuthService {
 
     private void assertCanCreateRole(Role role) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-<<<<<<< HEAD
 
-=======
->>>>>>> claude/xenodochial-hopper-b7edc8
         if (!roleSecurityService.canCreateRole(authentication, role)) {
             throw new AccessDeniedException("Current user cannot create requested role: " + role.name());
         }
