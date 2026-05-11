@@ -70,3 +70,11 @@ Thumbs.db
 # =========================
 tmp/
 temp/
+
+
+# Generated docs
+HRM_Payroll_Project_Document.pdf
+generate_project_doc.py
+
+# Claude local settings
+.claude/settings.local.json
