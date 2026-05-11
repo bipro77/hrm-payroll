@@ -1,51 +1,50 @@
 package com.hrm.payroll.service;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.time.Instant;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * In-memory JTI blacklist for access tokens.
+ * Redis-backed JTI blacklist for access tokens.
  *
- * On logout or suspicious activity, the token's JTI is stored here until it
- * would have expired naturally — at that point it is evicted.
+ * On logout, the token's JTI is stored in Redis with a TTL equal to the
+ * token's remaining lifetime — Redis auto-evicts it after expiry.
  *
- * For multi-node deployments, replace with a shared Redis store.
+ * Benefits over in-memory:
+ *  - Survives application restarts
+ *  - Shared across multiple backend instances (horizontal scaling)
+ *  - No manual cleanup needed — Redis TTL handles eviction
  */
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class TokenBlacklistService {
 
-    private final ConcurrentHashMap<String, Instant> blacklist = new ConcurrentHashMap<>();
+    private static final String PREFIX = "blacklist:jti:";
 
+    private final StringRedisTemplate redisTemplate;
+
+    /**
+     * Blacklist a JTI until its natural expiry time.
+     * Redis will auto-delete the key after the TTL — no cleanup needed.
+     */
     public void blacklist(String jti, Instant tokenExpiry) {
-        blacklist.put(jti, tokenExpiry);
+        Duration ttl = Duration.between(Instant.now(), tokenExpiry);
+        if (ttl.isNegative() || ttl.isZero()) {
+            return; // already expired — no need to blacklist
+        }
+        redisTemplate.opsForValue().set(PREFIX + jti, "1", ttl);
+        log.debug("JTI blacklisted: {} (TTL: {}s)", jti, ttl.getSeconds());
     }
 
+    /**
+     * Check if a JTI has been blacklisted (i.e. token was revoked on logout).
+     */
     public boolean isBlacklisted(String jti) {
-        Instant expiry = blacklist.get(jti);
-        if (expiry == null) return false;
-        if (expiry.isBefore(Instant.now())) {
-            blacklist.remove(jti);
-            return false;
-        }
-        return true;
-    }
-
-    /** Purge entries whose tokens have already expired — they cannot be used anyway. */
-    @Scheduled(fixedRateString = "${jwt.blacklist-cleanup-interval-ms:300000}")
-    public void evictExpired() {
-        Instant now = Instant.now();
-        int removed = 0;
-        for (var entry : blacklist.entrySet()) {
-            if (entry.getValue().isBefore(now)) {
-                blacklist.remove(entry.getKey());
-                removed++;
-            }
-        }
-        if (removed > 0) log.debug("Evicted {} expired JTIs from blacklist", removed);
+        return Boolean.TRUE.equals(redisTemplate.hasKey(PREFIX + jti));
     }
 }
