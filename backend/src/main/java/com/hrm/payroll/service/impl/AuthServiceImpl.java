@@ -70,10 +70,6 @@ public class AuthServiceImpl implements AuthService {
         User user = findByUsernameOrEmail(username)
                 .orElseThrow(() -> new AuthenticationFailedException("Invalid username or password"));
 
-        if (!user.isActive()) {
-            throw new AuthenticationFailedException("Account is inactive");
-        }
-
         rateLimiter.recordSuccess(ip);
 
         String accessToken = jwtService.generateToken(user.getUsername(), user.getRole().name());
@@ -145,7 +141,6 @@ public class AuthServiceImpl implements AuthService {
                 .email(email)
                 .password(passwordEncoder.encode(request.getPassword()))
                 .role(request.getRole())
-                .enabled(true)
                 .active(true)
                 .build();
 

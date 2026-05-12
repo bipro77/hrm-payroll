@@ -56,7 +56,6 @@ public class DataLoader {
                 .email(email.trim().toLowerCase())
                 .password(passwordEncoder.encode(password))
                 .role(role)
-                .enabled(true)
                 .active(true)
                 .build();
 

@@ -79,23 +79,17 @@ public class User {
     private Employee employee;
 
     /**
-     * Controls authentication eligibility.
-     * Used to disable login without deleting user.
+     * Single flag controlling both authentication eligibility and business-level
+     * access. Set to false to soft-deactivate a user without deleting them.
+     * Mapped to Spring Security's enabled flag in CustomUserDetailsService.
      */
     @Builder.Default
     @Column(nullable = false)
-    private boolean enabled = true;
+    private boolean active = true;
 
     @CreationTimestamp
     private LocalDateTime createdAt;
 
     @UpdateTimestamp
     private LocalDateTime updatedAt;
-
-    /**
-     * Business-level active flag (independent of authentication).
-     * Useful for soft-deactivation in domain logic.
-     */
-    @Builder.Default
-    private boolean active = true;
 }
