@@ -4,6 +4,7 @@ import com.hrm.payroll.dto.*;
 import com.hrm.payroll.exception.AuthenticationFailedException;
 import com.hrm.payroll.security.CookieHelper;
 import com.hrm.payroll.service.AuthService;
+import com.hrm.payroll.service.PasswordResetService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
     private final AuthService authService;
+    private final PasswordResetService passwordResetService;
     private final CookieHelper cookieHelper;
 
     @PostMapping("/login")
@@ -55,6 +57,22 @@ public class AuthController {
     @PostMapping("/register")
     public ResponseEntity<RegisterResponse> register(@Valid @RequestBody RegisterRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
+    }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<ForgotPasswordResponse> forgotPassword(
+            @Valid @RequestBody ForgotPasswordRequest request) {
+        passwordResetService.requestPasswordReset(request);
+        return ResponseEntity.ok(new ForgotPasswordResponse(
+                "If an account with that email exists, a reset link has been sent."));
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<ResetPasswordResponse> resetPassword(
+            @Valid @RequestBody ResetPasswordRequest request) {
+        passwordResetService.resetPassword(request);
+        return ResponseEntity.ok(new ResetPasswordResponse(
+                "Password has been reset successfully. Please log in with your new password."));
     }
 
     private String resolveClientIp(HttpServletRequest request) {
