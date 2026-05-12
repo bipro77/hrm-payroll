@@ -1,6 +1,8 @@
 import { Routes, Route, Navigate } from "react-router-dom";
 import EmployeePage from "../views/employees/EmployeePage";
 import LoginPage from "../views/auth/LoginPage";
+import ForgotPasswordPage from "../views/auth/ForgotPasswordPage";
+import ResetPasswordPage from "../views/auth/ResetPasswordPage";
 import DashboardPage from "../views/dashboard/DashboardPage";
 import DefaultLayout from "../layout/DefaultLayout";
 import ProtectedRoute from "./ProtectedRoute";
@@ -9,6 +11,8 @@ const AppRoutes = () => {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
 
       <Route
         path="/"

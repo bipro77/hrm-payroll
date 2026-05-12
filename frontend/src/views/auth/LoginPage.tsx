@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   CAlert,
   CButton,
@@ -17,9 +17,8 @@ import {
 import { login } from "../../auth/authService";
 
 interface LocationState {
-  from?: {
-    pathname?: string;
-  };
+  from?: { pathname?: string };
+  message?: string;
 }
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -33,6 +32,7 @@ export default function LoginPage() {
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [validated, setValidated] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -104,6 +104,12 @@ export default function LoginPage() {
                   <p className="text-body-secondary mb-0">Sign in to continue</p>
                 </div>
 
+                {locationState?.message && (
+                  <CAlert color="success" className="py-2" role="alert">
+                    {locationState.message}
+                  </CAlert>
+                )}
+
                 {error && (
                   <CAlert color="danger" className="py-2" role="alert">
                     {error}
@@ -140,9 +146,17 @@ export default function LoginPage() {
                         onChange={(event) => setPassword(event.target.value)}
                         placeholder="Password"
                         required
-                        type="password"
+                        type={showPassword ? "text" : "password"}
                         value={password}
                       />
+                      <CInputGroupText
+                        role="button"
+                        style={{ cursor: "pointer", userSelect: "none" }}
+                        onClick={() => setShowPassword((v) => !v)}
+                        title={showPassword ? "Hide password" : "Show password"}
+                      >
+                        {showPassword ? "🙈" : "👁️"}
+                      </CInputGroupText>
                     </CInputGroup>
                   </div>
 
@@ -156,6 +170,12 @@ export default function LoginPage() {
                       "Sign in"
                     )}
                   </CButton>
+
+                  <div className="mt-3 text-center">
+                    <Link to="/forgot-password" className="text-decoration-none small text-body-secondary">
+                      Forgot password?
+                    </Link>
+                  </div>
                 </CForm>
               </CCardBody>
             </CCard>

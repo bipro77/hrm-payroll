@@ -19,6 +19,14 @@ export async function refreshAccessToken(): Promise<RefreshResponse> {
   return response.data;
 }
 
+export async function forgotPassword(email: string): Promise<void> {
+  await API.post("/auth/forgot-password", { email });
+}
+
+export async function resetPassword(token: string, newPassword: string): Promise<void> {
+  await API.post("/auth/reset-password", { token, newPassword });
+}
+
 export async function logout(): Promise<void> {
   try {
     await API.post("/auth/logout", {}, { withCredentials: true });
