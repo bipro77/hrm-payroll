@@ -1,23 +1,30 @@
 package com.hrm.payroll.security;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
-import java.time.Instant;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 /**
- * Per-IP brute-force guard for the login endpoint.
+ * Per-IP brute-force guard for the login endpoint, backed by Redis.
  *
- * Allows up to {@code maxAttempts} failures within a sliding window
- * ({@code windowMs}). After that, the IP is locked out for {@code lockoutMs}.
- * On a successful login the counter is reset.
+ * Redis provides two keys per IP:
+ *   rate:login:attempts:{ip}  — failure counter, TTL = windowMs (auto-evicted)
+ *   rate:login:lockout:{ip}   — lockout sentinel, TTL = lockoutMs (auto-evicted)
+ *
+ * Because Redis manages TTL, no periodic cleanup job is needed and the state
+ * survives application restarts and is shared across multiple backend instances.
  */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class LoginRateLimiter {
+
+    private static final String ATTEMPTS_PREFIX = "rate:login:attempts:";
+    private static final String LOCKOUT_PREFIX  = "rate:login:lockout:";
 
     @Value("${auth.rate-limit.max-attempts:5}")
     private int maxAttempts;
@@ -28,56 +35,33 @@ public class LoginRateLimiter {
     @Value("${auth.rate-limit.lockout-ms:900000}")
     private long lockoutMs;
 
-    private record AttemptRecord(int count, Instant windowStart, Instant lockedUntil) {}
-
-    private final ConcurrentHashMap<String, AttemptRecord> records = new ConcurrentHashMap<>();
+    private final StringRedisTemplate redisTemplate;
 
     public boolean isAllowed(String ip) {
-        AttemptRecord rec = records.get(ip);
-        if (rec == null) return true;
-
-        if (rec.lockedUntil() != null && Instant.now().isBefore(rec.lockedUntil())) {
+        if (Boolean.TRUE.equals(redisTemplate.hasKey(LOCKOUT_PREFIX + ip))) {
             return false;
         }
-
-        // Window expired — treat as fresh
-        if (Instant.now().isAfter(rec.windowStart().plusMillis(windowMs))) {
-            records.remove(ip);
-            return true;
-        }
-
-        return rec.count() < maxAttempts;
+        String raw = redisTemplate.opsForValue().get(ATTEMPTS_PREFIX + ip);
+        return raw == null || Integer.parseInt(raw) < maxAttempts;
     }
 
     public void recordFailure(String ip) {
-        records.compute(ip, (key, rec) -> {
-            Instant now = Instant.now();
+        String key = ATTEMPTS_PREFIX + ip;
+        Long count = redisTemplate.opsForValue().increment(key);
 
-            if (rec == null || now.isAfter(rec.windowStart().plusMillis(windowMs))) {
-                return new AttemptRecord(1, now, null);
-            }
+        if (count != null && count == 1) {
+            // First failure in this window — set the window TTL
+            redisTemplate.expire(key, windowMs, TimeUnit.MILLISECONDS);
+        }
 
-            int newCount = rec.count() + 1;
-            Instant lockUntil = newCount >= maxAttempts
-                    ? now.plusMillis(lockoutMs)
-                    : rec.lockedUntil();
-
-            if (newCount >= maxAttempts) {
-                log.warn("IP {} locked out after {} failed login attempts", ip, newCount);
-            }
-
-            return new AttemptRecord(newCount, rec.windowStart(), lockUntil);
-        });
+        if (count != null && count >= maxAttempts) {
+            redisTemplate.opsForValue().set(LOCKOUT_PREFIX + ip, "1", lockoutMs, TimeUnit.MILLISECONDS);
+            log.warn("IP {} locked out after {} failed login attempts", ip, count);
+        }
     }
 
     public void recordSuccess(String ip) {
-        records.remove(ip);
-    }
-
-    /** Clean up stale records every 10 minutes. */
-    @Scheduled(fixedRateString = "${auth.rate-limit.cleanup-interval-ms:600000}")
-    public void cleanup() {
-        Instant cutoff = Instant.now().minusMillis(lockoutMs);
-        records.entrySet().removeIf(e -> e.getValue().windowStart().isBefore(cutoff));
+        redisTemplate.delete(ATTEMPTS_PREFIX + ip);
+        redisTemplate.delete(LOCKOUT_PREFIX + ip);
     }
 }
