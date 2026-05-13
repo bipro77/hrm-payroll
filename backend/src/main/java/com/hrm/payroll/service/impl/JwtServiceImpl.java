@@ -67,7 +67,10 @@ public class JwtServiceImpl implements JwtService {
     @Override
     public String extractRole(String token) {
         String role = extractAllClaims(token).get("role", String.class);
-        return role != null ? role : Role.EMPLOYEE.name();
+        if (role == null) {
+            throw new IllegalArgumentException("JWT is missing required role claim");
+        }
+        return role;
     }
 
     @Override

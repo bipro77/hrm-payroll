@@ -32,6 +32,7 @@ public class CookieHelper {
         cookie.setSecure(secureCookie);
         cookie.setPath("/api/auth");
         cookie.setMaxAge((int) (refreshExpirationMs / 1000));
+        cookie.setAttribute("SameSite", "Strict"); // Servlet 6.0 / Spring Boot 3+
         response.addCookie(cookie);
     }
 
@@ -41,6 +42,7 @@ public class CookieHelper {
         cookie.setSecure(secureCookie);
         cookie.setPath("/api/auth");
         cookie.setMaxAge(0);
+        cookie.setAttribute("SameSite", "Strict");
         response.addCookie(cookie);
     }
 

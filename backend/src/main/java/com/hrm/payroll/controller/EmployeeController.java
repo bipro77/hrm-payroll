@@ -6,6 +6,7 @@ import com.hrm.payroll.service.EmployeeService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.*;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -24,7 +25,6 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/employees")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "http://localhost:5173") // allow frontend
 public class EmployeeController {
 
     private final EmployeeService employeeService;
@@ -39,7 +39,7 @@ public class EmployeeController {
     public ResponseEntity<EmployeeDto> createEmployee(
             @Valid @RequestBody EmployeeDto employeeDto) {
 
-        return ResponseEntity.ok(employeeService.createEmployee(employeeDto));
+        return ResponseEntity.status(HttpStatus.CREATED).body(employeeService.createEmployee(employeeDto));
     }
 
     /**
@@ -65,6 +65,7 @@ public class EmployeeController {
                 .page(employeePage.getNumber())
                 .size(employeePage.getSize())
                 .totalElements(employeePage.getTotalElements())
+                .totalPages(employeePage.getTotalPages())
                 .build();
     }
 

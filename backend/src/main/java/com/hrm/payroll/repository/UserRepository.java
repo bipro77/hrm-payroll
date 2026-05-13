@@ -6,6 +6,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
 
+
 /**
  * Repository interface for User entity.
  *
@@ -64,4 +65,17 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     boolean existsByEmail(String email);
 
+    /**
+     * Finds a user by username or email in one call, handling the email
+     * normalisation (trim + lowercase) internally.
+     *
+     * Centralised here so AuthServiceImpl and CustomUserDetailsService
+     * share one implementation instead of duplicating the same logic.
+     */
+    default Optional<User> findByUsernameOrEmail(String login) {
+        if (login != null && login.contains("@")) {
+            return findByEmail(login.trim().toLowerCase());
+        }
+        return findByUsername(login);
+    }
 }

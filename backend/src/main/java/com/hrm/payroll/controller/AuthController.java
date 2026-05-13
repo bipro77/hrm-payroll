@@ -9,9 +9,14 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.Set;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -21,6 +26,10 @@ public class AuthController {
     private final AuthService authService;
     private final PasswordResetService passwordResetService;
     private final CookieHelper cookieHelper;
+
+    /** IPs allowed to set X-Forwarded-For (e.g. your nginx/load-balancer container IP). */
+    @Value("${auth.trusted-proxy-ips:}")
+    private Set<String> trustedProxyIps;
 
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(
@@ -75,12 +84,24 @@ public class AuthController {
                 "Password has been reset successfully. Please log in with your new password."));
     }
 
+    @PostMapping("/change-password")
+    public ResponseEntity<ChangePasswordResponse> changePassword(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @Valid @RequestBody ChangePasswordRequest request,
+            HttpServletRequest httpRequest) {
+        String accessToken = extractBearerToken(httpRequest);
+        return ResponseEntity.ok(authService.changePassword(userDetails.getUsername(), request, accessToken));
+    }
+
     private String resolveClientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
+        String remoteAddr = request.getRemoteAddr();
+        if (!trustedProxyIps.isEmpty() && trustedProxyIps.contains(remoteAddr)) {
+            String forwarded = request.getHeader("X-Forwarded-For");
+            if (forwarded != null && !forwarded.isBlank()) {
+                return forwarded.split(",")[0].trim();
+            }
         }
-        return request.getRemoteAddr();
+        return remoteAddr;
     }
 
     private String extractBearerToken(HttpServletRequest request) {
