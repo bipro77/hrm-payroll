@@ -13,5 +13,5 @@ public interface AuthService {
 
     RegisterResponse register(RegisterRequest request);
 
-    ChangePasswordResponse changePassword(String username, ChangePasswordRequest request);
+    ChangePasswordResponse changePassword(String username, ChangePasswordRequest request, String accessToken);
 }
