@@ -28,12 +28,9 @@ import java.time.LocalDateTime;
 @Table(
         name = "users",
         indexes = {
-
-                // Optimizes authentication lookup (findByUsername)
-                @Index(name = "idx_username", columnList = "username"),
-
-                // Improves join performance with Employee
-                @Index(name = "idx_employee_id", columnList = "employee_id")
+                @Index(name = "idx_user_username",   columnList = "username"),
+                @Index(name = "idx_user_email",      columnList = "email"),
+                @Index(name = "idx_user_employee_id", columnList = "employee_id")
         }
 )
 public class User {
