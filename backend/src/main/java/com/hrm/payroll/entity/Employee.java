@@ -19,7 +19,17 @@ import java.time.LocalDateTime;
  * - Supports optional linkage to a system user account
  */
 @Entity
-@Table(name = "employees")
+@Table(
+        name = "employees",
+        indexes = {
+                // Unique constraint index — fast lookup by email
+                @Index(name = "idx_employee_email", columnList = "email", unique = true),
+
+                // Common HR filters — department and designation queries
+                @Index(name = "idx_employee_department", columnList = "department"),
+                @Index(name = "idx_employee_designation", columnList = "designation")
+        }
+)
 @Getter
 @Setter
 @NoArgsConstructor
