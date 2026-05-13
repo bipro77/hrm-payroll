@@ -34,7 +34,12 @@ const AppHeader = ({ onSidebarToggle }: AppHeaderProps) => {
   const userLabel = `👤 ${session?.username || "Unknown user"} | ${roleLabel}`;
 
   const handleLogout = async () => {
-    await logout();
+    try {
+      await logout();
+    } catch {
+      // logout()'s finally block already cleared the local session —
+      // navigate to login regardless of whether the API call succeeded
+    }
     navigate("/login", { replace: true });
   };
 
