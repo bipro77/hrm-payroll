@@ -27,6 +27,14 @@ export async function resetPassword(token: string, newPassword: string): Promise
   await API.post("/auth/reset-password", { token, newPassword });
 }
 
+export async function changePassword(
+  currentPassword: string,
+  newPassword: string,
+  confirmPassword: string
+): Promise<void> {
+  await API.post("/auth/change-password", { currentPassword, newPassword, confirmPassword });
+}
+
 export async function logout(): Promise<void> {
   try {
     await API.post("/auth/logout", {}, { withCredentials: true });
