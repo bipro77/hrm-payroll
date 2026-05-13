@@ -39,6 +39,16 @@ export default function ResetPasswordPage() {
     return "";
   }, [newPassword]);
 
+  const strengthScore = newPassword.length === 0 ? 0 : [
+    newPassword.length >= 8,
+    /[a-z]/.test(newPassword),
+    /[A-Z]/.test(newPassword),
+    /\d/.test(newPassword),
+    /[^A-Za-z0-9]/.test(newPassword),
+  ].filter(Boolean).length;
+  const strengthLabel = ["", "Weak", "Weak", "Fair", "Good", "Strong"][strengthScore];
+  const strengthColor = ["", "danger", "danger", "warning", "info", "success"][strengthScore];
+
   const confirmError = useMemo(() => {
     if (!confirmPassword) return "Please confirm your password.";
     if (confirmPassword !== newPassword) return "Passwords do not match.";
@@ -137,6 +147,25 @@ export default function ResetPasswordPage() {
                         {showPassword ? "🙈" : "👁️"}
                       </CInputGroupText>
                     </CInputGroup>
+                    {newPassword.length > 0 && (
+                      <div className="mt-2">
+                        <div className="d-flex gap-1 mb-1">
+                          {[1, 2, 3, 4, 5].map((i) => (
+                            <div
+                              key={i}
+                              className={`flex-fill rounded ${strengthScore >= i ? `bg-${strengthColor}` : "bg-secondary-subtle"}`}
+                              style={{ height: 4 }}
+                            />
+                          ))}
+                        </div>
+                        <small className={`text-${strengthColor}`}>{strengthLabel}</small>
+                      </div>
+                    )}
+                    {!newPassword && (
+                      <small className="text-body-secondary d-block mt-1">
+                        Min 8 characters with uppercase, lowercase, number, and special character.
+                      </small>
+                    )}
                   </div>
 
                   <div className="mb-4">

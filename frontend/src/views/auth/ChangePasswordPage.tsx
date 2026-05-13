@@ -16,6 +16,9 @@ import {
 } from "@coreui/react";
 import { changePassword, logout } from "../../auth/authService";
 
+// Must match the backend @Pattern in ChangePasswordRequest
+const passwordPattern = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).+$/;
+
 export default function ChangePasswordPage() {
   const navigate = useNavigate();
 
@@ -32,10 +35,23 @@ export default function ChangePasswordPage() {
   const mismatch = confirmPassword.length > 0 && newPassword !== confirmPassword;
   const sameAsCurrent =
     newPassword.length > 0 && currentPassword.length > 0 && newPassword === currentPassword;
+  const weakPassword =
+    newPassword.length > 0 && (newPassword.length < 8 || !passwordPattern.test(newPassword));
+
+  const strengthScore = newPassword.length === 0 ? 0 : [
+    newPassword.length >= 8,
+    /[a-z]/.test(newPassword),
+    /[A-Z]/.test(newPassword),
+    /\d/.test(newPassword),
+    /[^A-Za-z0-9]/.test(newPassword),
+  ].filter(Boolean).length;
+  const strengthLabel = ["", "Weak", "Weak", "Fair", "Good", "Strong"][strengthScore];
+  const strengthColor = ["", "danger", "danger", "warning", "info", "success"][strengthScore];
 
   const isValid =
     currentPassword.trim().length > 0 &&
     newPassword.length >= 8 &&
+    passwordPattern.test(newPassword) &&
     newPassword === confirmPassword &&
     !sameAsCurrent;
 
@@ -122,9 +138,9 @@ export default function ChangePasswordPage() {
                     <CFormInput
                       autoComplete="new-password"
                       disabled={loading}
-                      invalid={sameAsCurrent}
+                      invalid={sameAsCurrent || weakPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="At least 8 characters"
+                      placeholder="New password"
                       type={showNew ? "text" : "password"}
                       value={newPassword}
                     />
@@ -137,10 +153,34 @@ export default function ChangePasswordPage() {
                       {showNew ? "🙈" : "👁️"}
                     </CInputGroupText>
                   </CInputGroup>
+                  {weakPassword && (
+                    <div className="invalid-feedback d-block">
+                      Must include uppercase, lowercase, number, and special character.
+                    </div>
+                  )}
                   {sameAsCurrent && (
                     <div className="invalid-feedback d-block">
                       New password must differ from the current password.
                     </div>
+                  )}
+                  {newPassword.length > 0 && (
+                    <div className="mt-2">
+                      <div className="d-flex gap-1 mb-1">
+                        {[1, 2, 3, 4, 5].map((i) => (
+                          <div
+                            key={i}
+                            className={`flex-fill rounded ${strengthScore >= i ? `bg-${strengthColor}` : "bg-secondary-subtle"}`}
+                            style={{ height: 4 }}
+                          />
+                        ))}
+                      </div>
+                      <small className={`text-${strengthColor}`}>{strengthLabel}</small>
+                    </div>
+                  )}
+                  {!newPassword && (
+                    <small className="text-body-secondary d-block mt-1">
+                      Min 8 characters with uppercase, lowercase, number, and special character.
+                    </small>
                   )}
                 </div>
 
