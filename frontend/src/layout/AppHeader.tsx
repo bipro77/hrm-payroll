@@ -1,14 +1,19 @@
 import { NavLink, useNavigate } from "react-router-dom";
 import {
-  CButton,
   CContainer,
+  CDropdown,
+  CDropdownDivider,
+  CDropdownItem,
+  CDropdownMenu,
+  CDropdownToggle,
   CHeader,
   CHeaderNav,
   CHeaderToggler,
   CNavItem,
   CNavLink,
 } from "@coreui/react";
-import { clearAuthSession, getAuthSession } from "../auth/authStorage";
+import { logout } from "../auth/authService";
+import { getAuthSession } from "../auth/authStorage";
 import type { Role } from "../auth/types";
 
 const roleLabels: Record<Role, string> = {
@@ -28,8 +33,8 @@ const AppHeader = ({ onSidebarToggle }: AppHeaderProps) => {
   const roleLabel = session ? roleLabels[session.role] : "Unknown";
   const userLabel = `👤 ${session?.username || "Unknown user"} | ${roleLabel}`;
 
-  const handleLogout = () => {
-    clearAuthSession();
+  const handleLogout = async () => {
+    await logout();
     navigate("/login", { replace: true });
   };
 
@@ -57,13 +62,21 @@ const AppHeader = ({ onSidebarToggle }: AppHeaderProps) => {
           </CNavItem>
         </CHeaderNav>
 
-        <CHeaderNav className="ms-auto align-items-center gap-3">
-          <div className="d-none d-sm-flex fw-semibold text-body-secondary text-truncate">
-            {userLabel}
-          </div>
-          <CButton color="secondary" variant="outline" size="sm" onClick={handleLogout}>
-            Logout
-          </CButton>
+        <CHeaderNav className="ms-auto align-items-center gap-2">
+          <CDropdown variant="nav-item" alignment="end">
+            <CDropdownToggle className="fw-semibold text-body-secondary" caret={false}>
+              {userLabel}
+            </CDropdownToggle>
+            <CDropdownMenu>
+              <CDropdownItem as={NavLink} to="/change-password">
+                🔑 Change Password
+              </CDropdownItem>
+              <CDropdownDivider />
+              <CDropdownItem onClick={handleLogout} style={{ cursor: "pointer" }}>
+                🚪 Logout
+              </CDropdownItem>
+            </CDropdownMenu>
+          </CDropdown>
         </CHeaderNav>
       </CContainer>
     </CHeader>

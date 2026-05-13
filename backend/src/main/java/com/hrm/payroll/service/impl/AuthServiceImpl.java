@@ -5,6 +5,7 @@ import com.hrm.payroll.entity.RefreshToken;
 import com.hrm.payroll.entity.Role;
 import com.hrm.payroll.entity.User;
 import com.hrm.payroll.exception.AuthenticationFailedException;
+import com.hrm.payroll.exception.BadRequestException;
 import com.hrm.payroll.exception.DuplicateResourceException;
 import com.hrm.payroll.repository.UserRepository;
 import com.hrm.payroll.security.CookieHelper;
@@ -153,6 +154,34 @@ public class AuthServiceImpl implements AuthService {
                 savedUser.getEmail(),
                 savedUser.getRole().name()
         );
+    }
+
+    @Override
+    @Transactional
+    public ChangePasswordResponse changePassword(String username, ChangePasswordRequest request) {
+        if (!request.getNewPassword().equals(request.getConfirmPassword())) {
+            throw new BadRequestException("New password and confirm password do not match");
+        }
+
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new AuthenticationFailedException("User not found"));
+
+        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
+            throw new BadRequestException("Current password is incorrect");
+        }
+
+        if (passwordEncoder.matches(request.getNewPassword(), user.getPassword())) {
+            throw new BadRequestException("New password must be different from the current password");
+        }
+
+        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        userRepository.save(user);
+
+        // Revoke all refresh tokens so other sessions are forced to log in again
+        refreshTokenService.revokeAllForUser(user);
+
+        log.info("Password changed for user: {}", username);
+        return new ChangePasswordResponse("Password changed successfully. Please log in again.");
     }
 
     private void assertCanCreateRole(Role role) {

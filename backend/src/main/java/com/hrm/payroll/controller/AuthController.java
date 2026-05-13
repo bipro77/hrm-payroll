@@ -11,6 +11,8 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -73,6 +75,13 @@ public class AuthController {
         passwordResetService.resetPassword(request);
         return ResponseEntity.ok(new ResetPasswordResponse(
                 "Password has been reset successfully. Please log in with your new password."));
+    }
+
+    @PostMapping("/change-password")
+    public ResponseEntity<ChangePasswordResponse> changePassword(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @Valid @RequestBody ChangePasswordRequest request) {
+        return ResponseEntity.ok(authService.changePassword(userDetails.getUsername(), request));
     }
 
     private String resolveClientIp(HttpServletRequest request) {

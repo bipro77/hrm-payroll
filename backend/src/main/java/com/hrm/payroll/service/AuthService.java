@@ -12,4 +12,6 @@ public interface AuthService {
     LogoutResponse logout(String rawRefreshToken, String accessToken, HttpServletResponse response);
 
     RegisterResponse register(RegisterRequest request);
+
+    ChangePasswordResponse changePassword(String username, ChangePasswordRequest request);
 }
