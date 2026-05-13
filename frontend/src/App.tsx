@@ -1,10 +1,13 @@
 import { BrowserRouter } from "react-router-dom";
 import AppRoutes from "./routes/AppRoutes";
+import AuthInitializer from "./auth/AuthInitializer";
 
 function App() {
   return (
     <BrowserRouter>
-      <AppRoutes />
+      <AuthInitializer>
+        <AppRoutes />
+      </AuthInitializer>
     </BrowserRouter>
   );
 }
