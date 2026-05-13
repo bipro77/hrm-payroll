@@ -15,4 +15,5 @@ public class PagedResponse<T> {
     private int page;
     private int size;
     private long totalElements;
+    private int totalPages;
 }

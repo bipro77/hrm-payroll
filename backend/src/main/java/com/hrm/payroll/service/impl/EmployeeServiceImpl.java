@@ -25,9 +25,16 @@ public class EmployeeServiceImpl implements EmployeeService {
     @Override
     public EmployeeDto createEmployee(EmployeeDto dto) {
 
-        Employee employee = mapToEntity(dto);
-        Employee saved = employeeRepository.save(employee);
+        // Never trust a client-supplied primary key — Hibernate generates the id.
+        Employee employee = Employee.builder()
+                .name(dto.getName())
+                .email(dto.getEmail())
+                .department(dto.getDepartment())
+                .designation(dto.getDesignation())
+                .salary(dto.getSalary())
+                .build();
 
+        Employee saved = employeeRepository.save(employee);
         return mapToDto(saved);
     }
 
@@ -90,17 +97,6 @@ public class EmployeeServiceImpl implements EmployeeService {
     // ==============================
     // 🔁 MAPPING METHODS
     // ==============================
-
-    private Employee mapToEntity(EmployeeDto dto) {
-        return Employee.builder()
-                .id(dto.getId())
-                .name(dto.getName())
-                .email(dto.getEmail())
-                .department(dto.getDepartment())
-                .designation(dto.getDesignation())
-                .salary(dto.getSalary())
-                .build();
-    }
 
     private EmployeeDto mapToDto(Employee employee) {
         return EmployeeDto.builder()
