@@ -1,0 +1,211 @@
+package com.hrm.payroll.service.impl;
+
+import com.hrm.payroll.dto.LeaveRequest;
+import com.hrm.payroll.dto.LeaveResponse;
+import com.hrm.payroll.dto.LeaveReviewRequest;
+import com.hrm.payroll.entity.Employee;
+import com.hrm.payroll.entity.Leave;
+import com.hrm.payroll.entity.Role;
+import com.hrm.payroll.entity.User;
+import com.hrm.payroll.enums.LeaveStatus;
+import com.hrm.payroll.exception.BadRequestException;
+import com.hrm.payroll.exception.ResourceNotFoundException;
+import com.hrm.payroll.repository.LeaveRepository;
+import com.hrm.payroll.repository.UserRepository;
+import com.hrm.payroll.service.LeaveService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class LeaveServiceImpl implements LeaveService {
+
+    private final LeaveRepository leaveRepository;
+    private final UserRepository  userRepository;
+
+    // ==============================
+    // APPLY
+    // ==============================
+
+    @Override
+    public LeaveResponse applyLeave(String username, LeaveRequest request) {
+        User user = findUser(username);
+        Employee employee = requireEmployee(user);
+
+        if (request.getEndDate().isBefore(request.getStartDate())) {
+            throw new BadRequestException("End date cannot be before start date");
+        }
+
+        if (leaveRepository.existsOverlappingLeave(employee.getId(), request.getStartDate(), request.getEndDate())) {
+            throw new BadRequestException(
+                    "A pending or approved leave already exists overlapping with the requested dates");
+        }
+
+        Leave leave = Leave.builder()
+                .employee(employee)
+                .leaveType(request.getLeaveType())
+                .startDate(request.getStartDate())
+                .endDate(request.getEndDate())
+                .reason(request.getReason())
+                .build();
+
+        return toResponse(leaveRepository.save(leave));
+    }
+
+    // ==============================
+    // APPROVE
+    // ==============================
+
+    @Override
+    public LeaveResponse approveLeave(Long leaveId, String reviewerUsername, LeaveReviewRequest request) {
+        Leave leave = findLeave(leaveId);
+        requirePending(leave);
+
+        User reviewer = findUser(reviewerUsername);
+        leave.setStatus(LeaveStatus.APPROVED);
+        leave.setReviewedBy(reviewer);
+        leave.setReviewedAt(LocalDateTime.now());
+        leave.setReviewRemarks(request.getRemarks());
+
+        return toResponse(leaveRepository.save(leave));
+    }
+
+    // ==============================
+    // REJECT
+    // ==============================
+
+    @Override
+    public LeaveResponse rejectLeave(Long leaveId, String reviewerUsername, LeaveReviewRequest request) {
+        Leave leave = findLeave(leaveId);
+        requirePending(leave);
+
+        User reviewer = findUser(reviewerUsername);
+        leave.setStatus(LeaveStatus.REJECTED);
+        leave.setReviewedBy(reviewer);
+        leave.setReviewedAt(LocalDateTime.now());
+        leave.setReviewRemarks(request.getRemarks());
+
+        return toResponse(leaveRepository.save(leave));
+    }
+
+    // ==============================
+    // CANCEL
+    // ==============================
+
+    @Override
+    public LeaveResponse cancelLeave(Long leaveId, String username) {
+        Leave leave = findLeave(leaveId);
+
+        User user = findUser(username);
+        Employee employee = requireEmployee(user);
+
+        if (!leave.getEmployee().getId().equals(employee.getId())) {
+            throw new AccessDeniedException("You can only cancel your own leave requests");
+        }
+
+        requirePending(leave);
+
+        leave.setStatus(LeaveStatus.CANCELLED);
+        return toResponse(leaveRepository.save(leave));
+    }
+
+    // ==============================
+    // READ — MY LEAVES
+    // ==============================
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<LeaveResponse> getMyLeaves(String username, Pageable pageable) {
+        User user = findUser(username);
+        Employee employee = requireEmployee(user);
+        return leaveRepository.findByEmployee_Id(employee.getId(), pageable).map(this::toResponse);
+    }
+
+    // ==============================
+    // READ — ALL LEAVES (HR+)
+    // ==============================
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<LeaveResponse> getAllLeaves(Pageable pageable) {
+        return leaveRepository.findAll(pageable).map(this::toResponse);
+    }
+
+    // ==============================
+    // READ — SINGLE LEAVE
+    // ==============================
+
+    @Override
+    @Transactional(readOnly = true)
+    public LeaveResponse getLeaveById(Long leaveId, String username) {
+        Leave leave = findLeave(leaveId);
+        User user = findUser(username);
+
+        boolean isHrOrAbove = user.getRole().isAtLeast(Role.HR_MANAGER);
+        if (!isHrOrAbove) {
+            Employee employee = requireEmployee(user);
+            if (!leave.getEmployee().getId().equals(employee.getId())) {
+                throw new AccessDeniedException("You can only view your own leave requests");
+            }
+        }
+
+        return toResponse(leave);
+    }
+
+    // ==============================
+    // PRIVATE HELPERS
+    // ==============================
+
+    private User findUser(String username) {
+        return userRepository.findByUsername(username)
+                .orElseThrow(() -> new ResourceNotFoundException("User", "username", username));
+    }
+
+    private Leave findLeave(Long leaveId) {
+        return leaveRepository.findById(leaveId)
+                .orElseThrow(() -> new ResourceNotFoundException("Leave", "id", leaveId));
+    }
+
+    private Employee requireEmployee(User user) {
+        if (user.getEmployee() == null) {
+            throw new BadRequestException("Your account is not linked to an employee profile");
+        }
+        return user.getEmployee();
+    }
+
+    private void requirePending(Leave leave) {
+        if (leave.getStatus() != LeaveStatus.PENDING) {
+            throw new BadRequestException(
+                    "This action requires the leave to be in PENDING status. Current status: " + leave.getStatus());
+        }
+    }
+
+    private LeaveResponse toResponse(Leave leave) {
+        LeaveResponse.LeaveResponseBuilder builder = LeaveResponse.builder()
+                .id(leave.getId())
+                .employeeId(leave.getEmployee().getId())
+                .employeeName(leave.getEmployee().getName())
+                .leaveType(leave.getLeaveType())
+                .startDate(leave.getStartDate())
+                .endDate(leave.getEndDate())
+                .reason(leave.getReason())
+                .status(leave.getStatus())
+                .appliedAt(leave.getAppliedAt())
+                .reviewRemarks(leave.getReviewRemarks())
+                .reviewedAt(leave.getReviewedAt());
+
+        if (leave.getReviewedBy() != null) {
+            builder.reviewedById(leave.getReviewedBy().getId())
+                   .reviewedByUsername(leave.getReviewedBy().getUsername());
+        }
+
+        return builder.build();
+    }
+}
