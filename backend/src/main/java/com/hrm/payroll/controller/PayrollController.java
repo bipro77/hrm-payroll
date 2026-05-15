@@ -1,31 +1,221 @@
-//package com.hrm.payroll.controller;
-//
-//import com.hrm.payroll.dto.PayrollDto;
-//import com.hrm.payroll.service.PayrollService;
-//import lombok.RequiredArgsConstructor;
-//import org.springframework.web.bind.annotation.*;
-//
-//import java.util.List;
-//
-//@RestController
-//@RequestMapping("/api/payroll")
-//@RequiredArgsConstructor
-//public class PayrollController {
-//
-//    private final PayrollService payrollService;
-//
-//    // Generate Payroll for Employee
-//    @PostMapping("/generate/{employeeId}")
-//    public PayrollDto generatePayroll(
-//            @PathVariable Long employeeId,
-//            @RequestParam String month) {
-//
-//        return payrollService.generatePayroll(employeeId, month);
-//    }
-//
-//    // Get Payroll by Employee
-//    @GetMapping("/{employeeId}")
-//    public List<PayrollDto> getPayrollByEmployee(@PathVariable Long employeeId) {
-//        return payrollService.getPayrollByEmployee(employeeId);
-//    }
-//}
+package com.hrm.payroll.controller;
+
+import com.hrm.payroll.dto.*;
+import com.hrm.payroll.service.PayrollService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/payroll")
+@RequiredArgsConstructor
+public class PayrollController {
+
+    private final PayrollService payrollService;
+
+    // =========================================================================
+    // GENERATE — SINGLE
+    // =========================================================================
+
+    /**
+     * Generates a payroll record for one employee for the given month/year.
+     *
+     * Why HR_MANAGER+: only authorised HR staff should trigger salary computation.
+     * The generatorUsername is pulled from the JWT so it cannot be spoofed by the client.
+     */
+    @PreAuthorize("hasAnyRole('HR_MANAGER', 'ADMIN', 'SUPER_ADMIN')")
+    @PostMapping("/generate")
+    public ResponseEntity<PayrollResponse> generatePayroll(
+            @Valid @RequestBody PayrollRequest request,
+            Authentication authentication) {
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(payrollService.generatePayroll(request, authentication.getName()));
+    }
+
+    // =========================================================================
+    // GENERATE — BULK
+    // =========================================================================
+
+    /**
+     * Generates payroll for ALL employees for a given month/year in one call.
+     *
+     * Employees who already have a payroll for that period are silently skipped.
+     * Returns only the newly created records so the caller can verify what was processed.
+     */
+    @PreAuthorize("hasAnyRole('HR_MANAGER', 'ADMIN', 'SUPER_ADMIN')")
+    @PostMapping("/generate/bulk")
+    public ResponseEntity<List<PayrollResponse>> generateBulkPayroll(
+            @Valid @RequestBody BulkPayrollRequest request,
+            Authentication authentication) {
+
+        List<PayrollResponse> generated =
+                payrollService.generateBulkPayroll(request, authentication.getName());
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(generated);
+    }
+
+    // =========================================================================
+    // READ — MY PAYROLLS (employee self-service)
+    // =========================================================================
+
+    /**
+     * Returns the authenticated employee's own payslip history.
+     *
+     * Why available to EMPLOYEE role: employees must be able to view their own payslips.
+     * The service layer enforces ownership by resolving the user's linked Employee profile.
+     */
+    @GetMapping("/my")
+    public PagedResponse<PayrollSummaryResponse> getMyPayrolls(
+            @RequestParam(defaultValue = "0")  int page,
+            @RequestParam(defaultValue = "10") int size,
+            Authentication authentication) {
+
+        Pageable pageable = PageRequest.of(page, size);
+        Page<PayrollSummaryResponse> result =
+                payrollService.getMyPayrolls(authentication.getName(), pageable);
+
+        return PagedResponse.<PayrollSummaryResponse>builder()
+                .content(result.getContent())
+                .page(result.getNumber())
+                .size(result.getSize())
+                .totalElements(result.getTotalElements())
+                .totalPages(result.getTotalPages())
+                .build();
+    }
+
+    // =========================================================================
+    // READ — ALL PAYROLLS (HR+, with optional filters)
+    // =========================================================================
+
+    /**
+     * Returns all payroll records with optional filters for month, year, and status.
+     *
+     * Passing no filter params returns all records (newest period first).
+     * The service layer handles null params gracefully — no separate endpoints needed.
+     */
+    @PreAuthorize("hasAnyRole('HR_MANAGER', 'ADMIN', 'SUPER_ADMIN')")
+    @GetMapping
+    public PagedResponse<PayrollSummaryResponse> getAllPayrolls(
+            @RequestParam(defaultValue = "0")  int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false)    Integer month,
+            @RequestParam(required = false)    Integer year,
+            @RequestParam(required = false)    String status) {
+
+        Pageable pageable = PageRequest.of(page, size);
+        Page<PayrollSummaryResponse> result =
+                payrollService.getAllPayrolls(month, year, status, pageable);
+
+        return PagedResponse.<PayrollSummaryResponse>builder()
+                .content(result.getContent())
+                .page(result.getNumber())
+                .size(result.getSize())
+                .totalElements(result.getTotalElements())
+                .totalPages(result.getTotalPages())
+                .build();
+    }
+
+    // =========================================================================
+    // READ — PAYROLLS BY EMPLOYEE
+    // =========================================================================
+
+    /**
+     * Returns all payslips for a specific employee.
+     *
+     * Access rule (enforced in service):
+     * - EMPLOYEE role: can only access their own employeeId.
+     * - HR_MANAGER and above: can access any employee's records.
+     */
+    @GetMapping("/employee/{employeeId}")
+    public PagedResponse<PayrollSummaryResponse> getPayrollsByEmployee(
+            @PathVariable Long employeeId,
+            @RequestParam(defaultValue = "0")  int page,
+            @RequestParam(defaultValue = "10") int size,
+            Authentication authentication) {
+
+        Pageable pageable = PageRequest.of(page, size);
+        Page<PayrollSummaryResponse> result =
+                payrollService.getPayrollsByEmployee(employeeId, authentication.getName(), pageable);
+
+        return PagedResponse.<PayrollSummaryResponse>builder()
+                .content(result.getContent())
+                .page(result.getNumber())
+                .size(result.getSize())
+                .totalElements(result.getTotalElements())
+                .totalPages(result.getTotalPages())
+                .build();
+    }
+
+    // =========================================================================
+    // READ — SINGLE PAYSLIP
+    // =========================================================================
+
+    /**
+     * Returns the full payslip detail for one payroll record.
+     *
+     * Access rule (enforced in service):
+     * - EMPLOYEE role: can only access their own payslips.
+     * - HR_MANAGER and above: can access any payslip.
+     */
+    @GetMapping("/{id}")
+    public ResponseEntity<PayrollResponse> getPayrollById(
+            @PathVariable Long id,
+            Authentication authentication) {
+
+        return ResponseEntity.ok(
+                payrollService.getPayrollById(id, authentication.getName()));
+    }
+
+    // =========================================================================
+    // UPDATE STATUS
+    // =========================================================================
+
+    /**
+     * Advances a payroll record's lifecycle status.
+     *
+     * Allowed transitions: DRAFT → FINALIZED → PAID (enforced in service).
+     * HR must finalise before marking as paid to enforce a two-step review process.
+     */
+    @PreAuthorize("hasAnyRole('HR_MANAGER', 'ADMIN', 'SUPER_ADMIN')")
+    @PatchMapping("/{id}/status")
+    public ResponseEntity<PayrollResponse> updateStatus(
+            @PathVariable Long id,
+            @Valid @RequestBody PayrollStatusUpdateRequest request,
+            Authentication authentication) {
+
+        return ResponseEntity.ok(
+                payrollService.updateStatus(id, request, authentication.getName()));
+    }
+
+    // =========================================================================
+    // DELETE
+    // =========================================================================
+
+    /**
+     * Permanently deletes a payroll record.
+     *
+     * Why ADMIN+: deletion of financial records is a sensitive operation.
+     * Why DRAFT only: FINALIZED and PAID payrolls are immutable audit records
+     * that must not be erased.
+     */
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deletePayroll(@PathVariable Long id) {
+        payrollService.deletePayroll(id);
+        return ResponseEntity.noContent().build();
+    }
+}
