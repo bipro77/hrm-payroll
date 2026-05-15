@@ -1,0 +1,561 @@
+package com.hrm.payroll.service.impl;
+
+import com.hrm.payroll.dto.*;
+import com.hrm.payroll.entity.Employee;
+import com.hrm.payroll.entity.Leave;
+import com.hrm.payroll.entity.Payroll;
+import com.hrm.payroll.entity.Role;
+import com.hrm.payroll.entity.User;
+import com.hrm.payroll.enums.AttendanceStatus;
+import com.hrm.payroll.enums.PayrollStatus;
+import com.hrm.payroll.exception.BadRequestException;
+import com.hrm.payroll.exception.DuplicateResourceException;
+import com.hrm.payroll.exception.ResourceNotFoundException;
+import com.hrm.payroll.repository.AttendanceRepository;
+import com.hrm.payroll.repository.EmployeeRepository;
+import com.hrm.payroll.repository.LeaveRepository;
+import com.hrm.payroll.repository.PayrollRepository;
+import com.hrm.payroll.repository.UserRepository;
+import com.hrm.payroll.service.PayrollService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.List;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class PayrollServiceImpl implements PayrollService {
+
+    private final PayrollRepository    payrollRepository;
+    private final EmployeeRepository   employeeRepository;
+    private final UserRepository       userRepository;
+    private final AttendanceRepository attendanceRepository;
+    private final LeaveRepository      leaveRepository;
+
+    // ── Salary component rates ────────────────────────────────────────────────
+    // Centralised as named constants — no magic numbers anywhere in the logic.
+
+    /** House Rent Allowance: 40 % of basic salary. */
+    private static final BigDecimal HRA_RATE               = new BigDecimal("0.40");
+
+    /** Transport Allowance: 10 % of basic salary. */
+    private static final BigDecimal TRANSPORT_RATE         = new BigDecimal("0.10");
+
+    /** Medical Allowance: 5 % of basic salary. */
+    private static final BigDecimal MEDICAL_RATE           = new BigDecimal("0.05");
+
+    /** Provident Fund: 12 % of basic salary (employee's contribution). */
+    private static final BigDecimal PF_RATE                = new BigDecimal("0.12");
+
+    /** Income Tax: simplified flat 5 % of gross salary. */
+    private static final BigDecimal INCOME_TAX_RATE        = new BigDecimal("0.05");
+
+    /** Professional Tax: flat ₹200 per month. */
+    private static final BigDecimal PROFESSIONAL_TAX_FLAT  = new BigDecimal("200.00");
+
+    // ── Scale for intermediate BigDecimal operations ──────────────────────────
+    private static final int SCALE = 2;
+
+    // =========================================================================
+    // GENERATE — SINGLE
+    // =========================================================================
+
+    @Override
+    public PayrollResponse generatePayroll(PayrollRequest request, String generatorUsername) {
+
+        // Reject if a payroll already exists for this employee+period
+        if (payrollRepository.existsByEmployee_IdAndMonthAndYear(
+                request.getEmployeeId(), request.getMonth(), request.getYear())) {
+
+            throw new DuplicateResourceException(
+                    "Payroll for employee ID " + request.getEmployeeId()
+                    + " for " + monthYearLabel(request.getMonth(), request.getYear())
+                    + " already exists");
+        }
+
+        Employee employee = findEmployee(request.getEmployeeId());
+        User     generator = findUser(generatorUsername);
+
+        Payroll payroll = buildPayroll(employee, request.getMonth(), request.getYear(),
+                request.getRemarks(), generator);
+
+        return toFullResponse(payrollRepository.save(payroll));
+    }
+
+    // =========================================================================
+    // GENERATE — BULK
+    // =========================================================================
+
+    @Override
+    public List<PayrollResponse> generateBulkPayroll(BulkPayrollRequest request, String generatorUsername) {
+
+        User generator = findUser(generatorUsername);
+        List<Employee> allEmployees = employeeRepository.findAll();
+        List<PayrollResponse> generated = new ArrayList<>();
+
+        for (Employee employee : allEmployees) {
+
+            // Skip employees with no salary configured
+            if (employee.getSalary() == null || employee.getSalary().compareTo(BigDecimal.ZERO) <= 0) {
+                log.warn("Skipping payroll for employee '{}' (ID {}) — no salary configured",
+                        employee.getName(), employee.getId());
+                continue;
+            }
+
+            // Skip if payroll already exists for this period
+            if (payrollRepository.existsByEmployee_IdAndMonthAndYear(
+                    employee.getId(), request.getMonth(), request.getYear())) {
+                log.info("Skipping employee '{}' (ID {}) — payroll for {} already exists",
+                        employee.getName(), employee.getId(),
+                        monthYearLabel(request.getMonth(), request.getYear()));
+                continue;
+            }
+
+            Payroll payroll = buildPayroll(employee, request.getMonth(), request.getYear(),
+                    request.getRemarks(), generator);
+
+            generated.add(toFullResponse(payrollRepository.save(payroll)));
+        }
+
+        log.info("Bulk payroll generation complete for {} — {} records created, {} skipped",
+                monthYearLabel(request.getMonth(), request.getYear()),
+                generated.size(),
+                allEmployees.size() - generated.size());
+
+        return generated;
+    }
+
+    // =========================================================================
+    // READ — MY PAYROLLS (employee self-service)
+    // =========================================================================
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<PayrollSummaryResponse> getMyPayrolls(String username, Pageable pageable) {
+
+        User user = findUser(username);
+        Employee employee = requireEmployee(user);
+
+        return payrollRepository
+                .findByEmployee_IdOrderByYearDescMonthDesc(employee.getId(), pageable)
+                .map(this::toSummaryResponse);
+    }
+
+    // =========================================================================
+    // READ — BY EMPLOYEE (HR+ or self)
+    // =========================================================================
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<PayrollSummaryResponse> getPayrollsByEmployee(
+            Long employeeId, String username, Pageable pageable) {
+
+        User user = findUser(username);
+
+        // Employees can only access their own records
+        if (!user.getRole().isAtLeast(Role.HR_MANAGER)) {
+            Employee self = requireEmployee(user);
+            if (!self.getId().equals(employeeId)) {
+                throw new AccessDeniedException("You can only view your own payroll records");
+            }
+        }
+
+        // Verify the requested employee exists
+        if (!employeeRepository.existsById(employeeId)) {
+            throw new ResourceNotFoundException("Employee", "id", employeeId);
+        }
+
+        return payrollRepository
+                .findByEmployee_IdOrderByYearDescMonthDesc(employeeId, pageable)
+                .map(this::toSummaryResponse);
+    }
+
+    // =========================================================================
+    // READ — ALL (HR+, with filters)
+    // =========================================================================
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<PayrollSummaryResponse> getAllPayrolls(
+            Integer month, Integer year, String statusStr, Pageable pageable) {
+
+        PayrollStatus status = null;
+        if (statusStr != null && !statusStr.isBlank()) {
+            try {
+                status = PayrollStatus.valueOf(statusStr.toUpperCase());
+            } catch (IllegalArgumentException e) {
+                throw new BadRequestException(
+                        "Invalid payroll status '" + statusStr
+                        + "'. Allowed values: DRAFT, FINALIZED, PAID");
+            }
+        }
+
+        return payrollRepository
+                .findAllWithFilters(month, year, status, pageable)
+                .map(this::toSummaryResponse);
+    }
+
+    // =========================================================================
+    // READ — SINGLE (HR+ or own record)
+    // =========================================================================
+
+    @Override
+    @Transactional(readOnly = true)
+    public PayrollResponse getPayrollById(Long payrollId, String username) {
+
+        Payroll payroll = findPayroll(payrollId);
+        User    user    = findUser(username);
+
+        // Employees can only view their own payslips
+        if (!user.getRole().isAtLeast(Role.HR_MANAGER)) {
+            Employee self = requireEmployee(user);
+            if (!payroll.getEmployee().getId().equals(self.getId())) {
+                throw new AccessDeniedException("You can only view your own payslips");
+            }
+        }
+
+        return toFullResponse(payroll);
+    }
+
+    // =========================================================================
+    // UPDATE STATUS
+    // =========================================================================
+
+    @Override
+    public PayrollResponse updateStatus(
+            Long payrollId, PayrollStatusUpdateRequest request, String username) {
+
+        Payroll payroll = findPayroll(payrollId);
+        PayrollStatus current  = payroll.getStatus();
+        PayrollStatus requested = request.getStatus();
+
+        // Validate the requested transition
+        validateStatusTransition(current, requested);
+
+        payroll.setStatus(requested);
+
+        // Append or replace the remarks if provided
+        if (request.getRemarks() != null && !request.getRemarks().isBlank()) {
+            payroll.setRemarks(request.getRemarks());
+        }
+
+        return toFullResponse(payrollRepository.save(payroll));
+    }
+
+    // =========================================================================
+    // DELETE
+    // =========================================================================
+
+    @Override
+    public void deletePayroll(Long payrollId) {
+
+        Payroll payroll = findPayroll(payrollId);
+
+        if (payroll.getStatus() != PayrollStatus.DRAFT) {
+            throw new BadRequestException(
+                    "Only DRAFT payroll records can be deleted. "
+                    + "Current status: " + payroll.getStatus());
+        }
+
+        payrollRepository.delete(payroll);
+    }
+
+    // =========================================================================
+    // CORE PAYROLL CALCULATION
+    // =========================================================================
+
+    /**
+     * Builds a complete Payroll entity for one employee for one month.
+     *
+     * Calculation order:
+     *   1. Derive working days (Mon–Fri count for the month).
+     *   2. Count present days from the Attendance table.
+     *   3. Count unpaid leave days from the Leave table.
+     *   4. Compute earnings (HRA, transport, medical, gross).
+     *   5. Compute deductions (PF, professional tax, income tax, unpaid leave).
+     *   6. Derive net salary.
+     */
+    private Payroll buildPayroll(
+            Employee employee, int month, int year, String remarks, User generator) {
+
+        if (employee.getSalary() == null || employee.getSalary().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BadRequestException(
+                    "Employee '" + employee.getName() + "' has no valid salary configured");
+        }
+
+        BigDecimal basic       = employee.getSalary().setScale(SCALE, RoundingMode.HALF_UP);
+        int        workingDays = countBusinessDays(month, year);
+
+        // ── Attendance: present days ─────────────────────────────────────────
+        BigDecimal presentDays = calculatePresentDays(employee.getId(), month, year);
+
+        // ── Leave: unpaid leave days within the month ────────────────────────
+        BigDecimal unpaidLeaveDays = calculateUnpaidLeaveDays(employee.getId(), month, year);
+
+        // ── Earnings ─────────────────────────────────────────────────────────
+        BigDecimal hra               = percent(basic, HRA_RATE);
+        BigDecimal transport         = percent(basic, TRANSPORT_RATE);
+        BigDecimal medical           = percent(basic, MEDICAL_RATE);
+        BigDecimal gross             = basic.add(hra).add(transport).add(medical);
+
+        // ── Deductions ────────────────────────────────────────────────────────
+        BigDecimal pf                = percent(basic, PF_RATE);
+        BigDecimal professionalTax   = PROFESSIONAL_TAX_FLAT.setScale(SCALE, RoundingMode.HALF_UP);
+        BigDecimal incomeTax         = percent(gross, INCOME_TAX_RATE);
+
+        // Per-day salary for unpaid leave deduction
+        BigDecimal perDaySalary      = workingDays > 0
+                ? basic.divide(BigDecimal.valueOf(workingDays), SCALE, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO.setScale(SCALE);
+
+        BigDecimal unpaidDeduction   = perDaySalary
+                .multiply(unpaidLeaveDays)
+                .setScale(SCALE, RoundingMode.HALF_UP);
+
+        BigDecimal totalDeductions   = pf.add(professionalTax).add(incomeTax).add(unpaidDeduction);
+        BigDecimal net               = gross.subtract(totalDeductions)
+                                            .max(BigDecimal.ZERO.setScale(SCALE));
+
+        return Payroll.builder()
+                .employee(employee)
+                .month(month)
+                .year(year)
+                .workingDays(workingDays)
+                .presentDays(presentDays)
+                .unpaidLeaveDays(unpaidLeaveDays)
+                .basicSalary(basic)
+                .hra(hra)
+                .transportAllowance(transport)
+                .medicalAllowance(medical)
+                .grossSalary(gross)
+                .pfDeduction(pf)
+                .professionalTax(professionalTax)
+                .incomeTax(incomeTax)
+                .unpaidLeaveDeduction(unpaidDeduction)
+                .totalDeductions(totalDeductions)
+                .netSalary(net)
+                .status(PayrollStatus.DRAFT)
+                .generatedBy(generator)
+                .remarks(remarks)
+                .build();
+    }
+
+    // =========================================================================
+    // CALCULATION HELPERS
+    // =========================================================================
+
+    /**
+     * Counts Mon–Fri days in the given month.
+     * These are the standard billable working days used as the per-day salary divisor.
+     */
+    private int countBusinessDays(int month, int year) {
+        YearMonth ym   = YearMonth.of(year, month);
+        LocalDate first = ym.atDay(1);
+        LocalDate last  = ym.atEndOfMonth();
+
+        int count = 0;
+        LocalDate current = first;
+        while (!current.isAfter(last)) {
+            DayOfWeek dow = current.getDayOfWeek();
+            if (dow != DayOfWeek.SATURDAY && dow != DayOfWeek.SUNDAY) {
+                count++;
+            }
+            current = current.plusDays(1);
+        }
+        return count;
+    }
+
+    /**
+     * Sums the present days for an employee in a month from the Attendance table.
+     *
+     * - PRESENT    → counts as 1.0 day
+     * - HALF_DAY   → counts as 0.5 day
+     * - All others → 0 (ABSENT, ON_LEAVE, HOLIDAY do not count as attendance)
+     *
+     * Why not ON_LEAVE? Leave-based attendance is captured separately via the
+     * Leave entity; counting it here would double-count those days.
+     */
+    private BigDecimal calculatePresentDays(Long employeeId, int month, int year) {
+
+        List<Object[]> statusCounts =
+                attendanceRepository.countByStatusForMonth(employeeId, year, month);
+
+        BigDecimal total = BigDecimal.ZERO;
+        for (Object[] row : statusCounts) {
+            AttendanceStatus status = (AttendanceStatus) row[0];
+            long count              = (long) row[1];
+
+            if (status == AttendanceStatus.PRESENT) {
+                total = total.add(BigDecimal.valueOf(count));
+            } else if (status == AttendanceStatus.HALF_DAY) {
+                total = total.add(BigDecimal.valueOf(count).multiply(new BigDecimal("0.5")));
+            }
+        }
+
+        return total.setScale(1, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * Calculates total unpaid leave days that overlap with the pay month.
+     *
+     * Handles leaves that span month boundaries by clamping each leave's
+     * date range to [firstDay, lastDay] before counting.
+     */
+    private BigDecimal calculateUnpaidLeaveDays(Long employeeId, int month, int year) {
+
+        YearMonth ym       = YearMonth.of(year, month);
+        LocalDate firstDay = ym.atDay(1);
+        LocalDate lastDay  = ym.atEndOfMonth();
+
+        List<Leave> unpaidLeaves = leaveRepository
+                .findApprovedUnpaidLeavesOverlappingMonth(employeeId, firstDay, lastDay);
+
+        long totalDays = 0;
+        for (Leave leave : unpaidLeaves) {
+            // Clamp to the month boundary to handle cross-month leaves
+            LocalDate effectiveStart = leave.getStartDate().isBefore(firstDay)
+                    ? firstDay : leave.getStartDate();
+            LocalDate effectiveEnd   = leave.getEndDate().isAfter(lastDay)
+                    ? lastDay : leave.getEndDate();
+
+            totalDays += effectiveStart.datesUntil(effectiveEnd.plusDays(1)).count();
+        }
+
+        return BigDecimal.valueOf(totalDays).setScale(1, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * Applies a percentage rate to a base amount and rounds to 2 decimal places.
+     *
+     * Using HALF_UP to match standard accounting rounding conventions.
+     */
+    private BigDecimal percent(BigDecimal base, BigDecimal rate) {
+        return base.multiply(rate).setScale(SCALE, RoundingMode.HALF_UP);
+    }
+
+    // =========================================================================
+    // STATUS TRANSITION VALIDATION
+    // =========================================================================
+
+    /**
+     * Enforces the one-way status chain: DRAFT → FINALIZED → PAID.
+     *
+     * - Moving to the same status is rejected (idempotent updates are a client bug).
+     * - Backwards transitions are rejected to protect payroll integrity.
+     */
+    private void validateStatusTransition(PayrollStatus current, PayrollStatus requested) {
+
+        if (current == requested) {
+            throw new BadRequestException(
+                    "Payroll is already in " + current + " status");
+        }
+
+        boolean valid = (current == PayrollStatus.DRAFT     && requested == PayrollStatus.FINALIZED)
+                     || (current == PayrollStatus.FINALIZED && requested == PayrollStatus.PAID);
+
+        if (!valid) {
+            throw new BadRequestException(
+                    "Invalid status transition: " + current + " → " + requested
+                    + ". Allowed chain: DRAFT → FINALIZED → PAID");
+        }
+    }
+
+    // =========================================================================
+    // RESPONSE MAPPERS
+    // =========================================================================
+
+    private PayrollResponse toFullResponse(Payroll p) {
+        PayrollResponse.PayrollResponseBuilder builder = PayrollResponse.builder()
+                .id(p.getId())
+                .employeeId(p.getEmployee().getId())
+                .employeeName(p.getEmployee().getName())
+                .employeeDepartment(p.getEmployee().getDepartment())
+                .employeeDesignation(p.getEmployee().getDesignation())
+                .employeeEmail(p.getEmployee().getEmail())
+                .month(p.getMonth())
+                .year(p.getYear())
+                .workingDays(p.getWorkingDays())
+                .presentDays(p.getPresentDays())
+                .unpaidLeaveDays(p.getUnpaidLeaveDays())
+                .basicSalary(p.getBasicSalary())
+                .hra(p.getHra())
+                .transportAllowance(p.getTransportAllowance())
+                .medicalAllowance(p.getMedicalAllowance())
+                .grossSalary(p.getGrossSalary())
+                .pfDeduction(p.getPfDeduction())
+                .professionalTax(p.getProfessionalTax())
+                .incomeTax(p.getIncomeTax())
+                .unpaidLeaveDeduction(p.getUnpaidLeaveDeduction())
+                .totalDeductions(p.getTotalDeductions())
+                .netSalary(p.getNetSalary())
+                .status(p.getStatus())
+                .generatedAt(p.getGeneratedAt())
+                .remarks(p.getRemarks());
+
+        if (p.getGeneratedBy() != null) {
+            builder.generatedById(p.getGeneratedBy().getId())
+                   .generatedByUsername(p.getGeneratedBy().getUsername());
+        }
+
+        return builder.build();
+    }
+
+    private PayrollSummaryResponse toSummaryResponse(Payroll p) {
+        return PayrollSummaryResponse.builder()
+                .id(p.getId())
+                .employeeId(p.getEmployee().getId())
+                .employeeName(p.getEmployee().getName())
+                .employeeDepartment(p.getEmployee().getDepartment())
+                .month(p.getMonth())
+                .year(p.getYear())
+                .grossSalary(p.getGrossSalary())
+                .totalDeductions(p.getTotalDeductions())
+                .netSalary(p.getNetSalary())
+                .status(p.getStatus())
+                .generatedAt(p.getGeneratedAt())
+                .build();
+    }
+
+    // =========================================================================
+    // PRIVATE LOOKUP HELPERS
+    // =========================================================================
+
+    private User findUser(String username) {
+        return userRepository.findByUsername(username)
+                .orElseThrow(() -> new ResourceNotFoundException("User", "username", username));
+    }
+
+    private Employee findEmployee(Long employeeId) {
+        return employeeRepository.findById(employeeId)
+                .orElseThrow(() -> new ResourceNotFoundException("Employee", "id", employeeId));
+    }
+
+    private Payroll findPayroll(Long payrollId) {
+        return payrollRepository.findById(payrollId)
+                .orElseThrow(() -> new ResourceNotFoundException("Payroll", "id", payrollId));
+    }
+
+    private Employee requireEmployee(User user) {
+        if (user.getEmployee() == null) {
+            throw new BadRequestException("Your account is not linked to an employee profile");
+        }
+        return user.getEmployee();
+    }
+
+    private String monthYearLabel(int month, int year) {
+        return String.format("%02d/%d", month, year);
+    }
+}
