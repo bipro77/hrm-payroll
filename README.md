@@ -144,50 +144,73 @@ hrm-payroll/
 
 ## API Endpoints
 
+**Auth**
 ```
-POST   /api/auth/register
-POST   /api/auth/login
-POST   /api/auth/refresh
-POST   /api/auth/logout
+POST   /api/auth/register      Register new employee account
+POST   /api/auth/login         Login (JWT access + refresh token)
+POST   /api/auth/refresh       Refresh access token
+POST   /api/auth/logout        Logout (blacklist token)
+```
 
-GET    /api/employees
-POST   /api/employees
-GET    /api/employees/{id}
-PUT    /api/employees/{id}
-DELETE /api/employees/{id}
+**Employees** ✅ Fully Implemented
+```
+GET    /api/employees          List all employees (paginated)
+POST   /api/employees          Create new employee
+GET    /api/employees/{id}     Get employee by ID
+PUT    /api/employees/{id}     Update employee
+DELETE /api/employees/{id}     Delete employee
+```
 
-GET    /api/attendance
-POST   /api/attendance/check-in
-POST   /api/attendance/check-out
+**Leave** 🟨 In Progress
+```
+GET    /api/leaves/employee/{id}    Get employee's leave history
+POST   /api/leaves                  Apply for leave
+PUT    /api/leaves/{id}/approve     Approve leave (HR only)
+PUT    /api/leaves/{id}/reject      Reject leave (HR only)
+GET    /api/leaves/pending          Get all pending leaves (HR dashboard)
+GET    /api/leaves/balance/{id}     Get leave balance for employee
+```
 
-GET    /api/leave
-POST   /api/leave/apply
-PUT    /api/leave/{id}/approve
-PUT    /api/leave/{id}/reject
+**Attendance** ⬜ Not Started
+```
+POST   /api/attendance              Mark attendance (check-in)
+GET    /api/attendance/{employeeId} Get employee's attendance history
+```
 
-GET    /api/payroll
-POST   /api/payroll/generate
-GET    /api/payroll/{id}/payslip
+**Payroll** ⬜ Not Started
+```
+POST   /api/payroll/generate/{id}   Generate monthly payslip
+GET    /api/payroll/{id}            Get payslip details
+GET    /api/payroll/{id}/download   Download payslip (PDF)
 ```
 
 ---
 
-## Roadmap
+## Project Status — 15% Complete
 
-- [x] JWT authentication with refresh token rotation
-- [x] Redis token blacklist
-- [x] RBAC with role hierarchy
-- [x] Login rate limiting
-- [x] Employee management
-- [ ] Payroll calculation engine
-- [ ] Attendance tracking
-- [ ] Leave management & approvals
+**Completed ✅**
+- [x] Foundation: Spring Boot, PostgreSQL, Redis, Docker
+- [x] JWT authentication + refresh token rotation
+- [x] Redis token blacklist for instant logout
+- [x] Role-Based Access Control (RBAC) with hierarchy
+- [x] Login security and rate limiting
+- [x] Employee Management (CRUD, pagination)
+- [x] Global exception handling
+- [x] Production-grade architecture & security
+
+**In Progress 🟨**
+- [ ] Leave Management (entity, enum, repository done; DTO/Service/Controller/UI pending)
+- [ ] Attendance Module (0% — all layers)
+- [ ] Payroll Module (0% — all layers, depends on Leave + Attendance)
+
+**Future 📋**
 - [ ] PDF payslip generation
 - [ ] Swagger / OpenAPI docs
+- [ ] Advanced reporting & analytics
 - [ ] Multi-tenancy support
-- [ ] Stripe billing integration
-- [ ] Docker Compose full setup
-- [ ] CI/CD pipeline
+- [ ] Stripe billing integration (SaaS)
+- [ ] CI/CD pipeline (GitHub Actions)
+- [ ] Email notifications (leave approvals, payslips)
 
 ---
 
