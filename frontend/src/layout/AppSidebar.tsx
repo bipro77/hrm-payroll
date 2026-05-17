@@ -2,20 +2,48 @@ import { NavLink } from "react-router-dom";
 import {
   CNavGroup,
   CNavItem,
-  CNavLink,
   CNavTitle,
   CSidebar,
   CSidebarBrand,
   CSidebarHeader,
   CSidebarNav,
 } from "@coreui/react";
+import { getRole } from "../auth/authStorage";
+import type { Role } from "../auth/types";
 
 interface AppSidebarProps {
   visible: boolean;
   onVisibleChange: (visible: boolean) => void;
 }
 
+/** Roles that can manage employees, attendance, payroll, and leaves */
+const MANAGER_ROLES: Role[] = ["SUPER_ADMIN", "ADMIN", "HR_MANAGER"];
+
+/**
+ * Sidebar nav item using React Router NavLink directly.
+ * CoreUI's CNavLink `as={NavLink}` does not reliably propagate the `to` prop
+ * in CoreUI v5 — using NavLink directly avoids the broken active-state and
+ * click issues.
+ */
+function SidebarLink({ to, children }: { to: string; children: React.ReactNode }) {
+  return (
+    <CNavItem>
+      <NavLink
+        to={to}
+        className={({ isActive }) =>
+          "nav-link" + (isActive ? " active" : "")
+        }
+      >
+        {children}
+      </NavLink>
+    </CNavItem>
+  );
+}
+
 const AppSidebar = ({ visible, onVisibleChange }: AppSidebarProps) => {
+  const role = getRole();
+  const isManager = role !== null && MANAGER_ROLES.includes(role);
+
   return (
     <CSidebar
       className="app-sidebar border-end"
@@ -26,35 +54,39 @@ const AppSidebar = ({ visible, onVisibleChange }: AppSidebarProps) => {
     >
       <CSidebarHeader className="border-bottom">
         <CSidebarBrand as={NavLink} to="/dashboard" className="text-decoration-none">
-          HRM Payroll
+          PayCore
         </CSidebarBrand>
       </CSidebarHeader>
 
       <CSidebarNav>
-        <CNavTitle>Management</CNavTitle>
-        <CNavItem>
-          <CNavLink as={NavLink} to="/dashboard">
-            Dashboard
-          </CNavLink>
-        </CNavItem>
-        <CNavItem>
-          <CNavLink as={NavLink} to="/employees">
-            Employees
-          </CNavLink>
-        </CNavItem>
 
-        <CNavGroup toggler="Payroll">
-          <CNavItem>
-            <CNavLink disabled href="#">
-              Salary
-            </CNavLink>
-          </CNavItem>
-          <CNavItem>
-            <CNavLink disabled href="#">
-              Reports
-            </CNavLink>
-          </CNavItem>
-        </CNavGroup>
+        {/* ── Overview ─────────────────────────────────────────── */}
+        <CNavTitle>Overview</CNavTitle>
+        <SidebarLink to="/dashboard">📊 Dashboard</SidebarLink>
+
+        {/* ── HR Management (managers only) ─────────────────────── */}
+        {isManager && (
+          <>
+            <CNavTitle>HR Management</CNavTitle>
+            <SidebarLink to="/employees">👥 Employees</SidebarLink>
+            <SidebarLink to="/attendance">🕐 Attendance</SidebarLink>
+
+            <CNavGroup toggler="📋 Leave">
+              <SidebarLink to="/leaves">Manage Leaves</SidebarLink>
+            </CNavGroup>
+
+            <CNavGroup toggler="💰 Payroll">
+              <SidebarLink to="/payroll">Manage Payroll</SidebarLink>
+            </CNavGroup>
+          </>
+        )}
+
+        {/* ── My Account (all roles) ────────────────────────────── */}
+        <CNavTitle>My Account</CNavTitle>
+        <SidebarLink to="/my-leaves">🏖️ My Leaves</SidebarLink>
+        <SidebarLink to="/my-payslips">🧾 My Payslips</SidebarLink>
+        <SidebarLink to="/change-password">🔑 Change Password</SidebarLink>
+
       </CSidebarNav>
     </CSidebar>
   );
