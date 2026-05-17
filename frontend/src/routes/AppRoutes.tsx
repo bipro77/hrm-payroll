@@ -1,20 +1,33 @@
 import { Routes, Route, Navigate } from "react-router-dom";
-import EmployeePage from "../views/employees/EmployeePage";
-import LoginPage from "../views/auth/LoginPage";
+
+// Auth pages
+import LoginPage         from "../views/auth/LoginPage";
 import ForgotPasswordPage from "../views/auth/ForgotPasswordPage";
-import ResetPasswordPage from "../views/auth/ResetPasswordPage";
+import ResetPasswordPage  from "../views/auth/ResetPasswordPage";
 import ChangePasswordPage from "../views/auth/ChangePasswordPage";
-import DashboardPage from "../views/dashboard/DashboardPage";
-import DefaultLayout from "../layout/DefaultLayout";
+
+// App pages
+import DashboardPage    from "../views/dashboard/DashboardPage";
+import EmployeePage     from "../views/employees/EmployeePage";
+import AttendancePage   from "../views/attendance/AttendancePage";
+import LeavePage        from "../views/leaves/LeavePage";
+import MyLeavesPage     from "../views/leaves/MyLeavesPage";
+import PayrollPage      from "../views/payroll/PayrollPage";
+import MyPayslipsPage   from "../views/payroll/MyPayslipsPage";
+
+// Layout & guards
+import DefaultLayout  from "../layout/DefaultLayout";
 import ProtectedRoute from "./ProtectedRoute";
 
 const AppRoutes = () => {
   return (
     <Routes>
-      <Route path="/login" element={<LoginPage />} />
+      {/* ── Public routes ──────────────────────────────────────── */}
+      <Route path="/login"          element={<LoginPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-      <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/reset-password"  element={<ResetPasswordPage />} />
 
+      {/* ── Protected routes (require login) ───────────────────── */}
       <Route
         path="/"
         element={
@@ -24,12 +37,24 @@ const AppRoutes = () => {
         }
       >
         <Route index element={<Navigate to="/dashboard" replace />} />
+
+        {/* Overview */}
         <Route path="dashboard" element={<DashboardPage />} />
-        <Route path="employees" element={<EmployeePage />} />
+
+        {/* HR Management */}
+        <Route path="employees"  element={<EmployeePage />} />
+        <Route path="attendance" element={<AttendancePage />} />
+        <Route path="leaves"     element={<LeavePage />} />
+        <Route path="payroll"    element={<PayrollPage />} />
+
+        {/* My Account */}
+        <Route path="my-leaves"       element={<MyLeavesPage />} />
+        <Route path="my-payslips"     element={<MyPayslipsPage />} />
         <Route path="change-password" element={<ChangePasswordPage />} />
       </Route>
 
-      <Route path="*" element={<h1>404 Not Found</h1>} />
+      {/* ── Fallback ────────────────────────────────────────────── */}
+      <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
   );
 };
