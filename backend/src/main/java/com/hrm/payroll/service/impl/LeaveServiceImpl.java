@@ -134,8 +134,11 @@ public class LeaveServiceImpl implements LeaveService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<LeaveResponse> getAllLeaves(Pageable pageable) {
-        return leaveRepository.findAll(pageable).map(this::toResponse);
+    public Page<LeaveResponse> getAllLeaves(LeaveStatus status, Pageable pageable) {
+        Page<Leave> leaves = (status != null)
+                ? leaveRepository.findByStatus(status, pageable)
+                : leaveRepository.findAll(pageable);
+        return leaves.map(this::toResponse);
     }
 
     // ==============================

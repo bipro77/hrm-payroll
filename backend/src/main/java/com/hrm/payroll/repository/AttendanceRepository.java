@@ -91,4 +91,13 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
             @Param("status")     AttendanceStatus status,
             Pageable pageable
     );
+
+    // Counts employees marked present (full or half day) on a given date — drives the dashboard stat
+    @Query("""
+            SELECT COUNT(a) FROM Attendance a
+            WHERE a.attendanceDate = :date
+              AND a.status IN (com.hrm.payroll.enums.AttendanceStatus.PRESENT,
+                               com.hrm.payroll.enums.AttendanceStatus.HALF_DAY)
+            """)
+    long countPresentOn(@Param("date") LocalDate date);
 }
