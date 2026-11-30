@@ -412,6 +412,6 @@ These are known gaps in the current code. They are listed here so that deployers
 ## Contact
 
 **Biprojit Mondal**, Full-Stack Developer
-bipro77@gmail.com · [LinkedIn](https://linkedin.com/in/bipro77) · [Portfolio](https://bipro77.dev)
+bipro77@gmail.com · [LinkedIn](https://www.linkedin.com/in/bipro77) · [Portfolio](https://bipro77.dev)
 
 Available for freelance projects and full-time roles.
