@@ -100,7 +100,7 @@ export default function LoginPage() {
             <CCard className="border-0 shadow-sm">
               <CCardBody className="p-4">
                 <div className="mb-4">
-                  <h1 className="h3 mb-1">HRM Payroll</h1>
+                  <h1 className="h3 mb-1">PayCore</h1>
                   <p className="text-body-secondary mb-0">Sign in to continue</p>
                 </div>
 

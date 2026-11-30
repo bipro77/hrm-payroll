@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import API from "../../api/axios";
+import { getApiErrorMessage } from "../../api/errors";
 import { getRole } from "../../auth/authStorage";
 import {
   CAlert,
@@ -186,7 +187,7 @@ export default function AttendancePage() {
       params: { year: summaryYear, month: summaryMonth },
     })
       .then((res) => setSummary(res.data))
-      .catch(() => setError("Failed to load summary"))
+      .catch((err) => setError(getApiErrorMessage(err, "Failed to load summary")))
       .finally(() => setSummaryLoading(false));
   };
 
