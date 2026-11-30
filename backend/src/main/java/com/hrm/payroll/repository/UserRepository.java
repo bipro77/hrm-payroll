@@ -63,6 +63,12 @@ public interface UserRepository extends JpaRepository<User, Long> {
      */
     boolean existsByUsername(String username);
 
+    /** Id of the employee profile linked to a user, if any. Used for own-record checks. */
+    @org.springframework.data.jpa.repository.Query(
+            "select u.employee.id from User u where u.username = :username")
+    Optional<Long> findEmployeeIdByUsername(
+            @org.springframework.data.repository.query.Param("username") String username);
+
     boolean existsByEmail(String email);
 
     /**

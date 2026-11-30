@@ -1,5 +1,7 @@
 package com.hrm.payroll.security;
 
+import com.hrm.payroll.entity.User;
+import com.hrm.payroll.repository.UserRepository;
 import com.hrm.payroll.service.JwtService;
 import com.hrm.payroll.service.TokenBlacklistService;
 import jakarta.servlet.FilterChain;
@@ -30,6 +32,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
     private final TokenBlacklistService tokenBlacklist;
+    private final UserRepository userRepository;
 
     @Override
     protected void doFilterInternal(
@@ -63,9 +66,14 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                     && !tokenBlacklist.isBlacklisted(jti)          // revoked on logout
                     && jwtService.validateToken(token, username)) {
 
-                SecurityContextHolder.getContext().setAuthentication(
-                        buildAuthentication(request, username, role)
-                );
+                // The token proves identity only. Role and active status come from the
+                // database so demotions and deactivations apply on the next request.
+                User user = userRepository.findByUsername(username).orElse(null);
+                if (user != null && user.isActive()) {
+                    SecurityContextHolder.getContext().setAuthentication(
+                            buildAuthentication(request, username, user.getRole().name())
+                    );
+                }
             }
 
         } catch (Exception ex) {
