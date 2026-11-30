@@ -35,6 +35,29 @@ public interface LeaveRepository extends JpaRepository<Leave, Long> {
     );
 
     /**
+     * Active (PENDING or APPROVED) leaves of one type that overlap a date range.
+     *
+     * Used to work out how much of a yearly allowance is already taken. Callers
+     * count only the days that fall inside the range, so leaves that cross a
+     * year boundary are split correctly.
+     */
+    @Query("""
+            SELECT l FROM Leave l
+            WHERE l.employee.id = :employeeId
+              AND l.leaveType   = :leaveType
+              AND l.status IN (com.hrm.payroll.enums.LeaveStatus.PENDING,
+                               com.hrm.payroll.enums.LeaveStatus.APPROVED)
+              AND l.startDate <= :lastDay
+              AND l.endDate   >= :firstDay
+            """)
+    List<Leave> findActiveLeavesOfTypeOverlapping(
+            @Param("employeeId") Long employeeId,
+            @Param("leaveType")  LeaveType leaveType,
+            @Param("firstDay")   LocalDate firstDay,
+            @Param("lastDay")    LocalDate lastDay
+    );
+
+    /**
      * Fetches approved UNPAID leave records that overlap with the given date range.
      *
      * Used by payroll calculation to determine how many unpaid absence days fall

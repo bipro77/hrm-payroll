@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import API from "../../api/axios";
+import { getApiErrorMessage } from "../../api/errors";
 import {
   CAlert,
   CBadge,
@@ -163,8 +164,8 @@ export default function MyLeavesPage() {
       setShowApply(false);
       setPage(0);
       loadLeaves();
-    } catch (err: any) {
-      setApplyError(err?.response?.data?.message || "Failed to submit leave request");
+    } catch (err) {
+      setApplyError(getApiErrorMessage(err, "Failed to submit leave request"));
     } finally {
       setApplying(false);
     }
@@ -183,8 +184,8 @@ export default function MyLeavesPage() {
       await API.put(`/leaves/${leave.id}/cancel`);
       setSuccess("Leave request cancelled");
       loadLeaves();
-    } catch (err: any) {
-      setError(err?.response?.data?.message || "Failed to cancel leave request");
+    } catch (err) {
+      setError(getApiErrorMessage(err, "Failed to cancel leave request"));
     } finally {
       setCancellingId(null);
     }
