@@ -3,7 +3,7 @@
 [![Java](https://img.shields.io/badge/Java-21-orange)](#tech-stack)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5-brightgreen)](#tech-stack)
 [![React](https://img.shields.io/badge/React-19-61dafb)](#tech-stack)
-[![Status](https://img.shields.io/badge/status-active%20development-yellow)](#project-status)
+[![Status](https://img.shields.io/badge/status-active%20development-yellow)](#roadmap)
 
 PayCore is a role-aware HR and payroll platform for small and mid-size businesses. It covers employee records, attendance, leave and payroll in one web application, with a stateless REST API secured by JWT and role-based access control.
 
