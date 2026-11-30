@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import API from "../../api/axios";
+import { getApiErrorMessage } from "../../api/errors";
 import {
   CAlert,
   CBadge,
@@ -189,10 +190,9 @@ export default function LeavePage() {
       );
       setReviewTarget(null);
       loadLeaves();
-    } catch (err: any) {
+    } catch (err) {
       setReviewError(
-        err?.response?.data?.message ||
-          `Failed to ${reviewAction} leave request`
+        getApiErrorMessage(err, `Failed to ${reviewAction} leave request`)
       );
     } finally {
       setReviewing(false);
