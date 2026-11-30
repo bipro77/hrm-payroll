@@ -1,121 +1,113 @@
-# PayCore — HR & Payroll Management SaaS
+# PayCore: HR & Payroll Management System
 
-> A production-grade Human Resource and Payroll management system built for small to mid-size businesses.  
-> **[Live Demo →](https://paycore.app)** &nbsp;|&nbsp; **[Case Study →](https://notion.so/yourlink)**
+[![Java](https://img.shields.io/badge/Java-21-orange)](#tech-stack)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5-brightgreen)](#tech-stack)
+[![React](https://img.shields.io/badge/React-19-61dafb)](#tech-stack)
+[![Status](https://img.shields.io/badge/status-active%20development-yellow)](#project-status)
+
+PayCore is a role-aware HR and payroll platform for small and mid-size businesses. It covers employee records, attendance, leave and payroll in one web application, with a stateless REST API secured by JWT and role-based access control.
+
+It is built as a modular monolith: one deployable backend, organised by feature and layer, so modules can be split out later if the need arises.
 
 ---
 
-## What It Solves
+## Table of Contents
 
-Most small businesses manage payroll and HR in Excel spreadsheets — error-prone, insecure, and unscalable.  
-PayCore replaces that with a secure, multi-role web application that handles employees, attendance, leave, and payroll in one place.
+- [Features](#features)
+- [Architecture](#architecture)
+- [Tech Stack](#tech-stack)
+- [Roles and Permissions](#roles-and-permissions)
+- [Project Structure](#project-structure)
+- [Getting Started](#getting-started)
+- [Configuration](#configuration)
+- [Running with Docker](#running-with-docker)
+- [API Reference](#api-reference)
+- [Security](#security)
+- [Testing](#testing)
+- [Known Limitations](#known-limitations)
+- [Roadmap](#roadmap)
+- [Contributing and Branching](#contributing-and-branching)
+- [Contact](#contact)
 
 ---
 
-## Key Features
+## Features
 
-| Feature | Details |
+| Area | Implemented |
 |---|---|
-| **Secure Authentication** | JWT access tokens + refresh token rotation via HttpOnly cookies |
-| **Redis Token Blacklist** | Instant logout invalidation — no waiting for token expiry |
-| **Role-Based Access Control** | Hierarchical RBAC: `SUPER_ADMIN → ADMIN → MANAGER → HR → EMPLOYEE` |
-| **Login Rate Limiting** | Brute-force protection on the login endpoint |
-| **Employee Management** | Full CRUD with paginated responses |
-| **Payroll Module** | Salary calculation, payslip generation |
-| **Attendance Tracking** | Daily check-in/out records per employee |
-| **Leave Management** | Leave requests, approvals, balance tracking |
-| **Global Exception Handling** | Consistent, typed API error responses |
+| Authentication | JWT access tokens (15 min), refresh-token rotation (7 days) in HttpOnly cookies, logout through a Redis token blacklist |
+| Account security | Login rate limiting with temporary lockout, BCrypt password hashing, change password (revokes all refresh tokens), forgot/reset password by email |
+| Access control | Four ranked roles, URL rules in `SecurityConfig`, method rules via `@PreAuthorize`, rules for who can create which role |
+| Employees | Create, read, update, delete; paginated listing. Listing needs `HR_MANAGER`+; an `EMPLOYEE` can read only their own linked record |
+| Attendance | Check-in and check-out, personal and per-employee summaries, HR override, today's present count |
+| Leave | Apply, approve, reject, cancel; personal history; HR review queue |
+| Payroll | Payslip generation for one employee or in bulk, own and team payslips, status updates, delete |
+| Errors | Global exception handler returning consistent JSON error bodies |
 
 ---
 
 ## Architecture
 
 ```
-┌─────────────────────────────────────────────┐
-│                  Frontend                    │
-│           React + TypeScript + Vite          │
-└─────────────────┬───────────────────────────┘
-                  │ REST API
-┌─────────────────▼───────────────────────────┐
-│                 Backend                      │
-│         Spring Boot 3 + Spring Security      │
-│                                              │
-│  ┌──────────┐  ┌──────────┐  ┌───────────┐  │
-│  │   Auth   │  │Employee  │  │  Payroll  │  │
-│  │  Module  │  │  Module  │  │  Module   │  │
-│  └────┬─────┘  └──────────┘  └───────────┘  │
-│       │                                      │
-│  ┌────▼──────────────────────────────────┐   │
-│  │        JWT Filter Chain               │   │
-│  │   JwtAuthFilter → SecurityConfig      │   │
-│  └───────────────────────────────────────┘   │
-└──────────┬──────────────────┬───────────────┘
-           │                  │
-    ┌──────▼──────┐    ┌──────▼──────┐
-    │  PostgreSQL  │    │    Redis    │
-    │  (primary)   │    │ (blacklist) │
-    └─────────────┘    └─────────────┘
+┌──────────────────────────────────────────────────┐
+│ Frontend: React 19 · TypeScript · Vite · CoreUI  │
+│ Served by nginx; /api is proxied to the backend  │
+└───────────────────────┬──────────────────────────┘
+                        │ REST / JSON (Bearer token + refresh cookie)
+┌───────────────────────▼──────────────────────────┐
+│ Backend: Spring Boot 3.5 · Spring Security       │
+│                                                  │
+│  JwtAuthFilter → SecurityConfig (URL rules)      │
+│     → Controllers (@PreAuthorize)                │
+│     → Services → Repositories (Spring Data JPA)  │
+│                                                  │
+│  Modules: Auth · Employee · Attendance ·         │
+│           Leave · Payroll                        │
+└───────────┬─────────────────────────┬────────────┘
+            │                         │
+    ┌───────▼────────┐        ┌───────▼────────┐
+    │ PostgreSQL 16  │        │ Redis 7        │
+    │ system of      │        │ token blacklist│
+    │ record         │        │ login rate     │
+    │                │        │ limits         │
+    └────────────────┘        └────────────────┘
 ```
+
+**Design principles**
+
+- **Stateless API.** No server-side HTTP session. Authentication state lives in the signed JWT and the Redis blacklist.
+- **Layered code.** Controller → Service → Repository, with request and response objects in a dedicated `dto` package.
+- **Defence in depth.** Access is checked in the URL layer and again on each controller method.
 
 ---
 
 ## Tech Stack
 
-**Backend**
-- Java 21, Spring Boot 3, Spring Security
-- JWT (access + refresh tokens), Redis, PostgreSQL
-- Maven, Docker, Docker Compose
+**Backend:** Java 21 · Spring Boot 3.5 · Spring Security · Spring Data JPA (Hibernate) · Spring Validation · Spring Mail · jjwt 0.12.5 · Lombok · PostgreSQL · Redis · Maven
 
-**Frontend**
-- React 18, TypeScript, Vite
-- Tailwind CSS
+**Frontend:** React 19 · TypeScript · Vite · CoreUI 5 · React Router 7 · Axios
+
+**Infrastructure:** Docker · Docker Compose · nginx (static frontend and `/api` reverse proxy)
 
 ---
 
-## Interesting Technical Decisions
+## Roles and Permissions
 
-### 1. Redis for Token Blacklist
-Instead of waiting for JWT expiry on logout, every invalidated token is stored in Redis with a TTL matching the token's remaining lifetime. Instant, scalable, stateless.
+Roles are ranked. A higher role can do everything a lower role can. A user can only create accounts with a role strictly below their own.
 
-### 2. Refresh Token Rotation
-Each refresh generates a new refresh token and invalidates the old one. Prevents refresh token reuse attacks while keeping the user logged in seamlessly.
-
-### 3. Hierarchical RBAC
-Roles are ordered in a hierarchy — a `MANAGER` automatically has all permissions of `HR` and `EMPLOYEE` below them. No duplicate permission entries needed.
-
----
-
-## Running Locally
-
-**Prerequisites:** Java 21, Docker, Node.js 18+
-
-```bash
-# Clone the repo
-git clone https://github.com/bipro77/hrm-payroll.git
-cd hrm-payroll
-
-# Start infrastructure (PostgreSQL + Redis)
-docker-compose up -d
-
-# Run backend
-cd backend
-./mvnw spring-boot:run
-
-# Run frontend
-cd frontend
-npm install
-npm run dev
-```
-
-App runs at `http://localhost:5173`
-
-**Demo credentials:**
-
-| Role | Email | Password |
+| Role | Rank | Summary of access |
 |---|---|---|
-| Super Admin | admin@paycore.app | Admin@123 |
-| HR Manager | hr@paycore.app | Hr@123 |
-| Employee | employee@paycore.app | Emp@123 |
+| `SUPER_ADMIN` | 40 | Full access. Seeded at startup. Can create `ADMIN` accounts. |
+| `ADMIN` | 30 | Administration endpoints, employee delete, payslip delete. Can create `HR_MANAGER` and `EMPLOYEE` accounts. |
+| `HR_MANAGER` | 20 | Employee create and update, attendance and leave review, payroll generation and status. Can create `EMPLOYEE` accounts. |
+| `EMPLOYEE` | 10 | Own attendance, leave requests and payslips, and their own employee record. |
+
+Enforcement happens in two places:
+
+1. **URL rules** in `SecurityConfig` (coarse, by path and HTTP method).
+2. **`@PreAuthorize`** on controller methods (fine-grained), plus some checks in the service layer.
+
+The role definitions live in `entity/Role.java`. The creation rule is `Role.canCreate`, checked by `RoleSecurityService` during registration.
 
 ---
 
@@ -124,100 +116,302 @@ App runs at `http://localhost:5173`
 ```
 hrm-payroll/
 ├── backend/
-│   └── src/main/java/com/hrm/payroll/
-│       ├── controller/       # REST endpoints
-│       ├── service/          # Business logic
-│       ├── entity/           # JPA entities
-│       ├── repository/       # Spring Data repos
-│       ├── security/         # JWT filter, rate limiter, cookies
-│       ├── config/           # Security config, data seeder
-│       ├── dto/              # Request/Response objects
-│       └── exception/        # Global error handling
-└── frontend/
-    └── src/
-        ├── pages/
-        ├── components/
-        └── services/         # API calls
+│   ├── pom.xml
+│   └── src/
+│       ├── main/java/com/hrm/payroll/
+│       │   ├── controller/   # REST endpoints: auth, employee, attendance, leave, payroll
+│       │   ├── service/      # Service interfaces; impl/ holds implementations
+│       │   ├── entity/       # JPA entities (User, Employee, Attendance, Leave, Payroll, Role, tokens)
+│       │   ├── repository/   # Spring Data repositories
+│       │   ├── dto/          # Request and response objects
+│       │   ├── enums/        # Attendance, leave and payroll status enums
+│       │   ├── security/     # JwtAuthFilter, login rate limiter, cookie helper, role checks
+│       │   ├── config/       # SecurityConfig, DataLoader (seed data)
+│       │   └── exception/    # Global exception handling
+│       ├── main/resources/   # application*.properties
+│       └── test/             # Unit and startup tests
+├── frontend/
+│   ├── nginx.conf            # Static hosting and /api proxy
+│   └── src/
+│       ├── api/              # Axios client and API calls
+│       ├── auth/             # Session initialisation
+│       ├── routes/           # Routes and ProtectedRoute
+│       ├── layout/           # Sidebar, header, footer, default layout
+│       └── views/            # Dashboard, employees, attendance, leave, payroll, auth pages
+├── docs/                     # Project documentation (in progress)
+├── docker-compose.yml        # Production-style stack
+└── docker-compose.dev.yml    # Local PostgreSQL and Redis only
 ```
 
 ---
 
-## API Endpoints
+## Getting Started
 
-**Auth** ✅
-```
-POST   /api/auth/register      Register new employee account
-POST   /api/auth/login         Login (JWT access + refresh token)
-POST   /api/auth/refresh       Refresh access token
-POST   /api/auth/logout        Logout (blacklist token)
-```
+### Prerequisites
 
-**Employees** ✅ Fully Implemented
-```
-GET    /api/employees          List all employees (paginated)
-POST   /api/employees          Create new employee
-GET    /api/employees/{id}     Get employee by ID
-PUT    /api/employees/{id}     Update employee
-DELETE /api/employees/{id}     Delete employee
-```
+- Java 21 (or use the bundled `./mvnw`)
+- Node.js 20 or later with npm
+- Docker and Docker Compose
 
-**Leave** 🟨 In Progress (Entity, Enum, Repository done)
-```
-GET    /api/leaves/employee/{id}    Get employee's leave history
-POST   /api/leaves                  Apply for leave
-PUT    /api/leaves/{id}/approve     Approve leave (HR only)
-PUT    /api/leaves/{id}/reject      Reject leave (HR only)
-GET    /api/leaves/pending          Get all pending leaves (HR dashboard)
-GET    /api/leaves/balance/{id}     Get leave balance for employee
-```
+### Local development
 
-**Attendance** ⬜ Not Started
-```
-POST   /api/attendance              Mark attendance (check-in)
-GET    /api/attendance/{employeeId} Get employee's attendance history
+```bash
+# 1. Clone the repository
+git clone https://github.com/bipro77/hrm-payroll.git
+cd hrm-payroll
+
+# 2. Start PostgreSQL and Redis
+docker compose -f docker-compose.dev.yml up -d
+
+# 3. Create a .env file in the project root (see Configuration)
+
+# 4. Start the backend (the dev profile is the default)
+cd backend
+./mvnw spring-boot:run
+
+# 5. In another terminal, start the frontend
+cd frontend
+npm install
+npm run dev
 ```
 
-**Payroll** ⬜ Not Started
-```
-POST   /api/payroll/generate/{id}   Generate monthly payslip
-GET    /api/payroll/{id}            Get payslip details
-GET    /api/payroll/{id}/download   Download payslip (PDF)
-```
+| Service | URL |
+|---|---|
+| Frontend | http://localhost:5173 |
+| Backend API | http://localhost:8080/api |
+
+The dev profile also seeds demo employees through `DataLoader`. That seed only runs under the `dev` profile.
+
+If your local dev database was created by Hibernate before Flyway was added, start the backend once with `FLYWAY_BASELINE_ON_MIGRATE=true` so Flyway adopts the existing schema as version 1.
 
 ---
 
-## Project Status — 15% Complete
+## Configuration
 
-**Completed ✅**
-- [x] Foundation: Spring Boot 3, PostgreSQL, Redis, Docker
-- [x] JWT authentication + refresh token rotation
-- [x] Redis token blacklist for instant logout
-- [x] Role-Based Access Control (RBAC) with hierarchy
-- [x] Login security and rate limiting
-- [x] Employee Management (CRUD, pagination)
-- [x] Global exception handling
-- [x] Production-grade architecture & security
-- [x] Docker Compose (both production and dev modes)
+The backend loads an optional `.env` file from the project root through `spring.config.import=optional:file:../.env[.properties]`. Values can also come from environment variables. Never commit `.env`. It is already listed in `.gitignore`.
 
-**In Progress 🟨**
-- [ ] Leave Management (entity ✅, enum ✅, repository ✅; DTO/Service/Controller/UI pending)
-- [ ] Attendance Module (0%)
-- [ ] Payroll Module (0%, depends on Leave + Attendance)
+| Variable | Required | Purpose |
+|---|---|---|
+| `JWT_SECRET` | Yes | HMAC signing key for access tokens. Use a long random value (at least 256 bits). |
+| `DB_NAME`, `DB_USER`, `DB_PASS` | Yes | PostgreSQL database name and credentials |
+| `SUPER_ADMIN_USERNAME`, `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD` | Yes | Seeded `SUPER_ADMIN` account, created at startup if missing |
+| `ADMIN_USERNAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Yes | Seeded `ADMIN` account, created at startup if missing |
+| `MAIL_USERNAME`, `MAIL_PASSWORD` | For password reset | SMTP credentials |
+| `FRONTEND_URL` | For password reset | Base URL used in reset-password links |
+| `SERVER_COOKIE_SECURE` | No | `true` in production (HTTPS). Defaults to `true` in Docker Compose. |
+| `SPRING_PROFILES_ACTIVE` | No | `dev` (default) or `prod` |
+| `FLYWAY_BASELINE_ON_MIGRATE` | No | `true` only for a dev database created before Flyway. Leave `false` elsewhere. |
 
-**Future 📋**
-- [ ] PDF payslip generation
-- [ ] Swagger / OpenAPI docs
-- [ ] Advanced reporting & analytics
-- [ ] Multi-tenancy support
-- [ ] Stripe billing integration (SaaS)
-- [ ] CI/CD pipeline (GitHub Actions)
-- [ ] Email notifications (leave approvals, payslips)
+### Key settings
+
+| Property | Default | Notes |
+|---|---|---|
+| `jwt.expiration-ms` | `900000` (15 min) | Access token lifetime |
+| `jwt.refresh-expiration-ms` | `604800000` (7 days) | Refresh token lifetime |
+| `auth.rate-limit.max-attempts` | `5` | Failed logins allowed per window |
+| `auth.rate-limit.window-ms` | `60000` | Rate-limit window |
+| `auth.rate-limit.lockout-ms` | `900000` (15 min) | Lockout duration after the limit is reached |
+| `auth.trusted-proxy-ips` | empty | Reverse-proxy IPs allowed to set `X-Forwarded-For`. Set this in production. |
+| `spring.jpa.hibernate.ddl-auto` | `update` (dev), `validate` (prod) | Production never changes the schema automatically. Flyway applies migrations from `db/migration`. |
+
+### Profiles
+
+| Profile | Database | Redis | Schema | Extras |
+|---|---|---|---|---|
+| `dev` | Local PostgreSQL | localhost | `update` | Demo employee seed; `TestController` endpoints |
+| `prod` | `hrm-db` container | `redis` container | Flyway migrates, then `validate` | Secure cookies by default |
+
+---
+
+## Running with Docker
+
+```bash
+# Create .env first (see Configuration)
+docker compose up -d --build
+```
+
+This starts:
+
+- PostgreSQL 16 (`hrm-db`), with a health check and a named volume
+- Redis 7
+- The backend on the internal network, running the `prod` profile
+- The frontend on port **80**, with nginx proxying `/api` to the backend
+
+The backend is not published to the host; it is reached only through nginx. PostgreSQL and Redis are not published to the host in this file. The development compose file does publish them for local use.
+
+---
+
+## API Reference
+
+All endpoints are under `/api`. Unless marked as public, a request needs `Authorization: Bearer <access-token>`.
+
+Access labels show the minimum role. Some endpoints also apply extra checks in the service layer.
+
+### Auth (`/api/auth`)
+
+| Method | Path | Access | Description |
+|---|---|---|---|
+| POST | `/login` | Public | Returns an access token and sets the refresh cookie |
+| POST | `/refresh` | Public (cookie) | Rotates the refresh token and returns a new access token |
+| POST | `/logout` | Public | Blacklists the access token and revokes the refresh token |
+| POST | `/register` | HR_MANAGER+ | Creates an account. The role must be below the caller's role. |
+| POST | `/forgot-password` | Public | Sends a password-reset email |
+| POST | `/reset-password` | Public | Sets a new password using a reset token |
+| POST | `/change-password` | Authenticated | Changes the password and revokes all sessions |
+
+### User administration (`/api/admin/users`)
+
+| Method | Path | Access | Description |
+|---|---|---|---|
+| PATCH | `/{id}/role` | ADMIN+ | Change a user's role. The caller must outrank the target and can only assign a lower role than their own. |
+| PATCH | `/{id}/status` | ADMIN+ | Activate or deactivate a user. Deactivation revokes refresh tokens. |
+
+Nobody can change their own role or status. Role and status changes apply on the next request.
+
+### Employees (`/api/employees`)
+
+| Method | Path | Access | Description |
+|---|---|---|---|
+| GET | `/` | HR_MANAGER+ | Paginated list |
+| GET | `/{id}` | HR_MANAGER+, or the employee's own record | Get one employee |
+| POST | `/` | HR_MANAGER+ | Create an employee |
+| PUT | `/{id}` | HR_MANAGER+ | Update an employee |
+| DELETE | `/{id}` | ADMIN+ | Delete an employee |
+
+### Attendance (`/api/attendance`)
+
+| Method | Path | Access | Description |
+|---|---|---|---|
+| POST | `/check-in` | Authenticated | Check in for today |
+| PUT | `/check-out` | Authenticated | Check out for today |
+| GET | `/my` | Authenticated | Own records |
+| GET | `/my/summary` | Authenticated | Own summary |
+| GET | `/` | HR_MANAGER+ | All records |
+| GET | `/employee/{employeeId}` | HR_MANAGER+ | Records for one employee |
+| GET | `/employee/{employeeId}/summary` | HR_MANAGER+ | Summary for one employee |
+| POST | `/employee/{employeeId}/override` | HR_MANAGER+ | Manual HR correction |
+| PUT | `/{id}` | HR_MANAGER+ | Update a record |
+| GET | `/today/count` | HR_MANAGER+ | Number of employees present today |
+
+### Leave (`/api/leaves`)
+
+| Method | Path | Access | Description |
+|---|---|---|---|
+| POST | `/` | Authenticated | Apply for leave |
+| GET | `/my` | Authenticated | Own leave requests |
+| GET | `/` | HR_MANAGER+ | All leave requests |
+| GET | `/{id}` | Authenticated | Request details |
+| PUT | `/{id}/approve` | HR_MANAGER+ | Approve |
+| PUT | `/{id}/reject` | HR_MANAGER+ | Reject |
+| PUT | `/{id}/cancel` | Owner | Cancel own request |
+
+### Payroll (`/api/payroll`)
+
+| Method | Path | Access | Description |
+|---|---|---|---|
+| POST | `/generate` | HR_MANAGER+ | Generate a payslip for one employee |
+| POST | `/generate/bulk` | HR_MANAGER+ | Generate payslips in bulk |
+| GET | `/my` | Authenticated | Own payslips |
+| GET | `/` | HR_MANAGER+ | All payslips |
+| GET | `/employee/{employeeId}` | HR_MANAGER+ | Payslips for one employee |
+| GET | `/{id}` | Authenticated | Payslip details |
+| PATCH | `/{id}/status` | HR_MANAGER+ | Update payslip status |
+| DELETE | `/{id}` | ADMIN+ | Delete a payslip |
+
+Errors use one JSON shape from the global handler, and the security layer uses the same shape for 401 and 403 responses.
+
+---
+
+## Security
+
+- **Passwords:** BCrypt hashes. Password fields are never serialised (`@JsonIgnore`).
+- **Access tokens:** Signed JWTs with a `role` claim, a `jti` and a 15-minute default lifetime. Each request is validated for signature, expiry and blacklist status. The user's role and active flag are then read from the database, so demotions and deactivations apply on the next request.
+- **Refresh tokens:** Stored server-side, rotated on each use, delivered in an HttpOnly cookie.
+- **Logout and password change:** The current access token's `jti` goes into the Redis blacklist for its remaining lifetime.
+- **Brute force:** Login attempts are counted per window in Redis. Exceeding the limit triggers a temporary lockout.
+- **CORS:** Allowed origins come from `cors.allowed-origins`. Credentials are enabled only for those origins.
+- **CSRF:** Disabled, because the API is stateless and uses Bearer tokens. The refresh cookie is the only cookie-based credential, so keep `SERVER_COOKIE_SECURE=true` over HTTPS.
+- **Sensitive data:** Secrets belong in `.env` or the deployment environment. They must never be committed.
+
+- **Secrets in git history:** An early commit (`45d9cb2`) contained a `.env` with database credentials, and early commits of `application.properties` contained a weak JWT secret. Anyone who cloned the repository has them. Rotate `DB_PASS` and `JWT_SECRET` in every environment that ever used those values.
+
+To report a vulnerability, please contact the maintainer privately rather than opening a public issue.
+
+---
+
+## Testing
+
+```bash
+cd backend
+./mvnw test
+```
+
+Current tests:
+
+- `RoleTest`: role rank rules and the role lists used in authorisation
+- `AuthServiceImplTest`: authentication service logic, including the role-creation check
+- `HrmPayrollApplicationTests`: application context startup
+
+Coverage is still low. Attendance, leave, payroll and the security filters need tests (see the roadmap).
+
+---
+
+## Known Limitations
+
+These are known gaps in the current code. They are listed here so that deployers can make an informed decision.
+
+1. **Baseline migration is hand-derived.** The schema lives in `backend/src/main/resources/db/migration` (Flyway, `V1__baseline_schema.sql`), written from the entity mappings. Production runs Hibernate with `ddl-auto=validate`, so the first deploy against an empty database is the real check. Run it against a disposable PostgreSQL 16 before a live deploy. Every later schema change needs a new `V<n>__` file.
+2. **The development compose file uses a default password.** `docker-compose.dev.yml` is for local use only. It publishes PostgreSQL and Redis on `127.0.0.1` only. Production compose does not publish them.
+3. **Development test endpoints.** `TestController` (`/api/hello`, `/api/greeting`) exists only in the `dev` profile.
+4. **No reuse detection for refresh tokens.** Rotation is implemented, but token-family revocation is not.
+5. **Payroll rates are constants in code.** Provident fund, professional tax and income tax rates need to move to configuration.
+6. **No audit log** for role changes, payroll changes or sensitive reads.
+7. **No Swagger or OpenAPI document** yet.
+
+---
+
+## Roadmap
+
+**Security hardening (next)**
+- [x] Re-check user status and role on each request
+- [x] Record-level access for `EMPLOYEE` on employee reads
+- [x] Role change and user deactivation endpoints
+- [ ] Rotate credentials that appear in git history (see Security)
+- [ ] Refresh-token reuse detection with token-family revocation
+- [ ] Audit logging for role, payroll and access changes
+- [ ] Remove the development-only test endpoints from the codebase
+
+**Quality and operations**
+- [x] Flyway migrations, with `validate` against the migrated schema
+- [ ] Verify the V1 baseline against a live PostgreSQL 16 in CI
+- [ ] Tests for attendance, leave, payroll and security filters
+- [ ] OpenAPI / Swagger documentation
+- [ ] CI pipeline with GitHub Actions (build, test, container image)
+- [ ] Health and metrics endpoints for monitoring
+
+**Features**
+- [ ] Payslip PDF generation
+- [ ] Payroll rates in configuration instead of code
+- [ ] Email notifications for leave decisions and payslips
+- [ ] Reporting and analytics dashboard
+- [ ] Multi-tenancy (`tenant_id` on all tables)
+- [ ] Biometric-ready attendance design
+- [ ] AI features: CV screening and payroll anomaly detection
+
+---
+
+## Contributing and Branching
+
+- Work on a feature branch and open a pull request into `main`.
+- Keep commits focused. Use present-tense messages, for example `Add leave cancellation endpoint`.
+- New endpoints need an access rule in `SecurityConfig` or a `@PreAuthorize` annotation, plus a test.
+- Run `./mvnw test` before opening a pull request.
 
 ---
 
 ## Contact
 
-**Biprojit Mondal** — Full Stack Developer  
-bipro77@gmail.com &nbsp;|&nbsp; [LinkedIn](https://linkedin.com/in/bipro77) &nbsp;|&nbsp; [Portfolio](https://bipro77.dev)
+**Biprojit Mondal**, Full-Stack Developer
+bipro77@gmail.com · [LinkedIn](https://linkedin.com/in/bipro77) · [Portfolio](https://bipro77.dev)
 
-> Available for freelance projects and full-time opportunities.
+Available for freelance projects and full-time roles.

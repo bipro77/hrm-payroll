@@ -77,11 +77,10 @@ class AuthServiceImplTest {
                 .email("admin@gmail.com")
                 .role(Role.ADMIN)
                 .active(true)
-                .enabled(true)
                 .build();
 
         when(rateLimiter.isAllowed(any())).thenReturn(true);
-        when(userRepository.findByUsername("admin")).thenReturn(Optional.of(user));
+        when(userRepository.findByUsernameOrEmail("admin")).thenReturn(Optional.of(user));
         when(jwtService.generateToken("admin", "ADMIN")).thenReturn("jwt-token");
         when(jwtService.getExpirationSeconds()).thenReturn(36000L);
         when(refreshTokenService.create(user)).thenReturn(RefreshToken.builder().token("rt").build());

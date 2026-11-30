@@ -1,5 +1,7 @@
 package com.hrm.payroll.controller;
 
+import org.springframework.security.access.prepost.PreAuthorize;
+
 import com.hrm.payroll.dto.EmployeeDto;
 import com.hrm.payroll.dto.PagedResponse;
 import com.hrm.payroll.service.EmployeeService;
@@ -45,10 +47,11 @@ public class EmployeeController {
     /**
      * Retrieves paginated employee list.
      * Access:
-     * - Every authenticated role
+     * - SUPER_ADMIN / ADMIN / HR_MANAGER
      * Notes:
      * - Supports pagination and dynamic sorting
      */
+    @PreAuthorize("hasAnyRole('HR_MANAGER', 'ADMIN', 'SUPER_ADMIN')")
     @GetMapping
     public PagedResponse<EmployeeDto> getEmployees(
             @RequestParam(defaultValue = "0") int page,
@@ -73,8 +76,10 @@ public class EmployeeController {
      * Retrieves a single employee by ID.
      *
      * Access:
-     * - Every authenticated role
+     * - SUPER_ADMIN / ADMIN / HR_MANAGER: any employee
+     * - EMPLOYEE: only their own linked employee record
      */
+    @PreAuthorize("hasAnyRole('HR_MANAGER', 'ADMIN', 'SUPER_ADMIN') or @employeeAccess.isOwnRecord(#id, authentication)")
     @GetMapping("/{id}")
     public ResponseEntity<EmployeeDto> getEmployee(
             @PathVariable Long id) {
