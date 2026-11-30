@@ -53,4 +53,7 @@ public interface AttendanceService {
 
     // HR+: update an existing attendance record
     AttendanceResponse updateAttendance(Long attendanceId, AttendanceRequest request, String adminUsername);
+
+    // HR+: number of employees marked present (or half-day) today — dashboard stat
+    long countPresentToday();
 }

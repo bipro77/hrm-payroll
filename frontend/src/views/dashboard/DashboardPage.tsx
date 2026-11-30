@@ -106,17 +106,22 @@ const DashboardPage = () => {
       return;
     }
 
+    // Current period for the payroll stat
+    const now = new Date();
+    const month = now.getMonth() + 1;
+    const year = now.getFullYear();
+
     // Load stats
     Promise.all([
-      API.get<{ total: number }>("/employees?size=1"),
-      API.get<{ content: unknown[]; totalElements: number }>("/attendance/today/summary"),
-      API.get<{ totalElements: number }>("/leave?status=PENDING&size=1"),
-      API.get<{ totalElements: number }>("/payroll/current-month?size=1"),
+      API.get<{ totalElements: number }>("/employees?size=1"),
+      API.get<{ count: number }>("/attendance/today/count"),
+      API.get<{ totalElements: number }>("/leaves?status=PENDING&size=1"),
+      API.get<{ totalElements: number }>(`/payroll?month=${month}&year=${year}&size=1`),
     ])
       .then(([empRes, attRes, leaveRes, payRes]) => {
         setStats({
-          totalEmployees: empRes.data?.total ?? 0,
-          presentToday:   attRes.data?.totalElements ?? 0,
+          totalEmployees: empRes.data?.totalElements ?? 0,
+          presentToday:   attRes.data?.count ?? 0,
           pendingLeaves:  leaveRes.data?.totalElements ?? 0,
           payrollThisMonth: payRes.data?.totalElements ?? 0,
         });
@@ -124,8 +129,8 @@ const DashboardPage = () => {
       .catch(() => setError("Could not load dashboard stats."))
       .finally(() => setStatsLoading(false));
 
-    // Load recent leave requests
-    API.get<{ content: RecentLeave[] }>("/leave?size=5&sort=createdAt,desc")
+    // Load recent leave requests (newest first)
+    API.get<{ content: RecentLeave[] }>("/leaves?size=5")
       .then((res) => setRecentLeaves(res.data?.content ?? []))
       .catch(() => {/* non-critical, silently ignore */})
       .finally(() => setLeavesLoading(false));
@@ -208,7 +213,7 @@ const DashboardPage = () => {
                   color="primary"
                   variant="outline"
                   size="sm"
-                  as={NavLink as never}
+                  as={NavLink}
                   to="/leaves"
                 >
                   View All
@@ -267,24 +272,24 @@ const DashboardPage = () => {
             <CCardBody className="d-flex flex-wrap gap-2 p-3">
               {isManager && (
                 <>
-                  <CButton color="primary" as={NavLink as never} to="/employees">
+                  <CButton color="primary" as={NavLink} to="/employees">
                     👥 Manage Employees
                   </CButton>
-                  <CButton color="success" as={NavLink as never} to="/attendance">
+                  <CButton color="success" as={NavLink} to="/attendance">
                     🕐 View Attendance
                   </CButton>
-                  <CButton color="warning" as={NavLink as never} to="/leaves">
+                  <CButton color="warning" as={NavLink} to="/leaves">
                     📋 Review Leaves
                   </CButton>
-                  <CButton color="info" as={NavLink as never} to="/payroll">
+                  <CButton color="info" as={NavLink} to="/payroll">
                     💰 Run Payroll
                   </CButton>
                 </>
               )}
-              <CButton color="secondary" variant="outline" as={NavLink as never} to="/my-leaves">
+              <CButton color="secondary" variant="outline" as={NavLink} to="/my-leaves">
                 🏖️ Apply for Leave
               </CButton>
-              <CButton color="secondary" variant="outline" as={NavLink as never} to="/my-payslips">
+              <CButton color="secondary" variant="outline" as={NavLink} to="/my-payslips">
                 🧾 View My Payslips
               </CButton>
             </CCardBody>

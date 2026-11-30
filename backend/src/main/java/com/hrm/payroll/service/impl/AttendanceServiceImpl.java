@@ -237,6 +237,16 @@ public class AttendanceServiceImpl implements AttendanceService {
     }
 
     // ==============================
+    // HR+ — DASHBOARD STAT
+    // ==============================
+
+    @Override
+    @Transactional(readOnly = true)
+    public long countPresentToday() {
+        return attendanceRepository.countPresentOn(LocalDate.now());
+    }
+
+    // ==============================
     // PRIVATE HELPERS
     // ==============================
 
