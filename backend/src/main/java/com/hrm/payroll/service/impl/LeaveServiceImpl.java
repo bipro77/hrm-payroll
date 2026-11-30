@@ -8,6 +8,7 @@ import com.hrm.payroll.entity.Leave;
 import com.hrm.payroll.entity.Role;
 import com.hrm.payroll.entity.User;
 import com.hrm.payroll.enums.LeaveStatus;
+import com.hrm.payroll.enums.LeaveType;
 import com.hrm.payroll.exception.BadRequestException;
 import com.hrm.payroll.exception.ResourceNotFoundException;
 import com.hrm.payroll.repository.LeaveRepository;
@@ -20,7 +21,9 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 
 @Service
 @RequiredArgsConstructor
@@ -48,6 +51,8 @@ public class LeaveServiceImpl implements LeaveService {
                     "A pending or approved leave already exists overlapping with the requested dates");
         }
 
+        enforceYearlyBalance(employee, request);
+
         Leave leave = Leave.builder()
                 .employee(employee)
                 .leaveType(request.getLeaveType())
@@ -69,6 +74,7 @@ public class LeaveServiceImpl implements LeaveService {
         requirePending(leave);
 
         User reviewer = findUser(reviewerUsername);
+        assertNotOwnLeave(leave, reviewer);
         leave.setStatus(LeaveStatus.APPROVED);
         leave.setReviewedBy(reviewer);
         leave.setReviewedAt(LocalDateTime.now());
@@ -87,6 +93,7 @@ public class LeaveServiceImpl implements LeaveService {
         requirePending(leave);
 
         User reviewer = findUser(reviewerUsername);
+        assertNotOwnLeave(leave, reviewer);
         leave.setStatus(LeaveStatus.REJECTED);
         leave.setReviewedBy(reviewer);
         leave.setReviewedAt(LocalDateTime.now());
@@ -181,6 +188,57 @@ public class LeaveServiceImpl implements LeaveService {
             throw new BadRequestException("Your account is not linked to an employee profile");
         }
         return user.getEmployee();
+    }
+
+    /**
+     * A reviewer must not decide their own request. Without this, an HR manager or
+     * admin whose account is linked to an employee record could approve their own leave.
+     */
+    private void assertNotOwnLeave(Leave leave, User reviewer) {
+        Employee reviewerEmployee = reviewer.getEmployee();
+        if (reviewerEmployee != null
+                && reviewerEmployee.getId().equals(leave.getEmployee().getId())) {
+            throw new AccessDeniedException("You cannot review your own leave request");
+        }
+    }
+
+    /**
+     * Rejects a request that would take the employee over the yearly allowance for
+     * that leave type. PENDING and APPROVED leaves both count, so a request cannot be
+     * stacked on top of one still waiting for review. Types with no allowance (UNPAID)
+     * are not capped. A request that spans two years is checked against each year.
+     */
+    private void enforceYearlyBalance(Employee employee, LeaveRequest request) {
+        LeaveType type = request.getLeaveType();
+        int allowance = type.getDefaultDaysPerYear();
+        if (allowance <= 0) {
+            return;
+        }
+
+        for (int year = request.getStartDate().getYear(); year <= request.getEndDate().getYear(); year++) {
+            LocalDate firstDay = LocalDate.of(year, 1, 1);
+            LocalDate lastDay = LocalDate.of(year, 12, 31);
+
+            long requested = daysWithin(request.getStartDate(), request.getEndDate(), firstDay, lastDay);
+            long used = leaveRepository
+                    .findActiveLeavesOfTypeOverlapping(employee.getId(), type, firstDay, lastDay)
+                    .stream()
+                    .mapToLong(l -> daysWithin(l.getStartDate(), l.getEndDate(), firstDay, lastDay))
+                    .sum();
+
+            if (used + requested > allowance) {
+                throw new BadRequestException(String.format(
+                        "Insufficient %s balance for %d: %d of %d days already taken or pending, %d requested",
+                        type.getDisplayName(), year, used, allowance, requested));
+            }
+        }
+    }
+
+    /** Inclusive calendar days of [start, end] that fall inside [windowStart, windowEnd]. */
+    private long daysWithin(LocalDate start, LocalDate end, LocalDate windowStart, LocalDate windowEnd) {
+        LocalDate from = start.isAfter(windowStart) ? start : windowStart;
+        LocalDate to = end.isBefore(windowEnd) ? end : windowEnd;
+        return from.isAfter(to) ? 0 : ChronoUnit.DAYS.between(from, to) + 1;
     }
 
     private void requirePending(Leave leave) {
