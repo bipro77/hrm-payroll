@@ -213,6 +213,14 @@ The backend loads an optional `.env` file from the project root through `spring.
 | `auth.rate-limit.lockout-ms` | `900000` (15 min) | Lockout duration after the limit is reached |
 | `auth.trusted-proxy-ips` | empty | Reverse-proxy IPs allowed to set `X-Forwarded-For`. Set this in production. |
 | `spring.jpa.hibernate.ddl-auto` | `update` (dev), `validate` (prod) | Production never changes the schema automatically. Flyway applies migrations from `db/migration`. |
+| `payroll.rates.house-rent-allowance` | `0.40` | Fraction of basic salary |
+| `payroll.rates.transport-allowance` | `0.10` | Fraction of basic salary |
+| `payroll.rates.medical-allowance` | `0.05` | Fraction of basic salary |
+| `payroll.rates.provident-fund` | `0.12` | Employee contribution, fraction of basic salary |
+| `payroll.rates.income-tax` | `0.05` | Simplified flat rate, fraction of gross salary |
+| `payroll.rates.professional-tax-flat` | `200.00` | Flat monthly amount |
+
+Payroll rates can also be set with environment variables, for example `PAYROLL_RATES_PROVIDENT_FUND=0.10`. Rates must be between 0 and 1 (the flat tax must not be negative). The application refuses to start on an invalid value. A changed rate applies only to payroll generated afterwards, and stored payroll is never recalculated.
 
 ### Profiles
 
@@ -335,7 +343,7 @@ Errors use one JSON shape from the global handler, and the security layer uses t
 - **Passwords:** BCrypt hashes. Password fields are never serialised (`@JsonIgnore`).
 - **Access tokens:** Signed JWTs with a `role` claim, a `jti` and a 15-minute default lifetime. Each request is validated for signature, expiry and blacklist status. The user's role and active flag are then read from the database, so demotions and deactivations apply on the next request.
 - **Refresh tokens:** Stored server-side, rotated on each use, delivered in an HttpOnly cookie. Presenting a token that was already used revokes the whole token family (every token from that login) and is audited, so a stolen token stops working along with its replacements.
-- **Audit trail:** An append-only `audit_logs` table records failed and rate-limited logins, refresh-token reuse, password changes, user registration, role and status changes, employee deletion, and payroll generation, status changes and deletion. Each entry has the actor, the action, the affected record and a short detail. Entries never hold passwords or tokens. State changes are written in the same transaction as the change, so they commit or fail together. Security events are written in their own transaction so a failed login is still recorded. Read it through `GET /api/admin/audit-logs` (SUPER_ADMIN only).
+- **Audit trail:** An append-only `audit_logs` table records failed and rate-limited logins, refresh-token reuse, password changes, user registration, role and status changes, employee deletion, and payroll generation, status changes and deletion. Each entry has the actor, the action, the affected record and a short detail. Entries never hold passwords or tokens. State changes are written in the same transaction as the change, so they commit or fail together. Security events are written in their own transaction so a failed login is still recorded. **Sensitive reads** are recorded too: an HR manager or above viewing someone else's payslip, a payroll list, an employee or the employee list (which includes salaries), and anyone opening the audit trail. One entry is written per request, and reading your own record is not logged. Read entries are written in their own transaction, and a failed write is logged as an error but does not break the read. SUPER_ADMIN can browse and filter the trail on the **Audit Log** page, or through `GET /api/admin/audit-logs`.
 - **Logout and password change:** The current access token's `jti` goes into the Redis blacklist for its remaining lifetime.
 - **Brute force:** Login attempts are counted per window in Redis. Exceeding the limit triggers a temporary lockout.
 - **CORS:** Allowed origins come from `cors.allowed-origins`. Credentials are enabled only for those origins.
@@ -364,9 +372,14 @@ Current tests:
 - `AuditServiceImplTest`: actor resolution, truncation, fail-closed state changes, and fail-safe security events
 - `LeaveServiceImplTest`, `LeaveRequestValidationTest`: leave balance, self-review and date rules
 - `GlobalExceptionHandlerTest`: client errors map to 400, 404, 405 and 415, not 500
-- `HrmPayrollApplicationTests`: application context startup (needs PostgreSQL on `localhost:5432`)
+- `PayrollServiceImplTest`, `PayrollRatesTest`: salary calculation, configurable rates and their validation, and read auditing
+- `HrmPayrollApplicationTests`: boots the whole application against real PostgreSQL 16 and Redis containers, applies every Flyway migration and validates the schema
+- `QueryIntegrationTest`: repository queries on real PostgreSQL (attendance filters, audit search, token-family revocation)
+- `SecurityAuditIntegrationTest`: end-to-end security flows through the HTTP stack (audit access rules, failed-login auditing, token reuse, change-password, privileged-read auditing)
 
-Coverage is still low. Attendance, payroll and the security filters need tests (see the roadmap).
+The integration tests use [Testcontainers](https://testcontainers.com), so **Docker must be running**. They start their own PostgreSQL and Redis, never read your `.env`, and need no manual database. Without Docker they are skipped, not failed. The first run downloads the container images. CI must provide Docker.
+
+Coverage is still low. Attendance and the security filters need more tests (see the roadmap).
 
 ---
 
@@ -374,10 +387,10 @@ Coverage is still low. Attendance, payroll and the security filters need tests (
 
 These are known gaps in the current code. They are listed here so that deployers can make an informed decision.
 
-1. **Baseline migration is hand-derived.** The schema lives in `backend/src/main/resources/db/migration` (Flyway, `V1__baseline_schema.sql`), written from the entity mappings. Production runs Hibernate with `ddl-auto=validate`, so the first deploy against an empty database is the real check. Run it against a disposable PostgreSQL 16 before a live deploy. Every later schema change needs a new `V<n>__` file.
+1. **Baseline migration was hand-derived.** The schema lives in `backend/src/main/resources/db/migration` (Flyway, `V1__baseline_schema.sql`), written from the entity mappings. The integration tests now apply every migration to an empty PostgreSQL 16 and validate it against the entities, but they run only where Docker is available. Until CI runs them, run the tests before every deploy. Every later schema change needs a new `V<n>__` file.
 2. **The development compose file uses a default password.** `docker-compose.dev.yml` is for local use only. It publishes PostgreSQL and Redis on `127.0.0.1` only. Production compose does not publish them.
-3. **Payroll rates are constants in code.** Provident fund, professional tax and income tax rates need to move to configuration.
-4. **The audit trail does not record reads.** Sensitive reads (for example who viewed a payslip) are not logged, and there is no retention or export policy yet.
+3. **The audit trail has no retention or export policy.** Entries are kept forever and can be browsed or filtered, but not exported. Reads by ordinary employees of their own data are intentionally not logged.
+4. **Payroll rates are global.** One set of rates applies to every employee. Per-employee or per-grade rates, and a history of rate changes, are not supported.
 5. **No Swagger or OpenAPI document** yet.
 
 ---
@@ -395,7 +408,7 @@ These are known gaps in the current code. They are listed here so that deployers
 
 **Quality and operations**
 - [x] Flyway migrations, with `validate` against the migrated schema
-- [ ] Verify the V1 baseline against a live PostgreSQL 16 in CI
+- [x] Verify the V1 baseline against a live PostgreSQL 16 (integration tests with Testcontainers; running them in CI is still open)
 - [ ] Tests for attendance, leave, payroll and security filters
 - [ ] OpenAPI / Swagger documentation
 - [ ] CI pipeline with GitHub Actions (build, test, container image)
@@ -403,7 +416,7 @@ These are known gaps in the current code. They are listed here so that deployers
 
 **Features**
 - [ ] Payslip PDF generation
-- [ ] Payroll rates in configuration instead of code
+- [x] Payroll rates in configuration instead of code
 - [ ] Email notifications for leave decisions and payslips
 - [ ] Reporting and analytics dashboard
 - [ ] Multi-tenancy (`tenant_id` on all tables)
