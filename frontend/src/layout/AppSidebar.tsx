@@ -81,6 +81,14 @@ const AppSidebar = ({ visible, onVisibleChange }: AppSidebarProps) => {
           </>
         )}
 
+        {/* ── Security (super admin only) ───────────────────────── */}
+        {role === "SUPER_ADMIN" && (
+          <>
+            <CNavTitle>Security</CNavTitle>
+            <SidebarLink to="/audit-logs">🛡️ Audit Log</SidebarLink>
+          </>
+        )}
+
         {/* ── My Account (all roles) ────────────────────────────── */}
         <CNavTitle>My Account</CNavTitle>
         {!isManager && <SidebarLink to="/attendance">🕐 Attendance</SidebarLink>}

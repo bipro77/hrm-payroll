@@ -14,6 +14,7 @@ import LeavePage        from "../views/leaves/LeavePage";
 import MyLeavesPage     from "../views/leaves/MyLeavesPage";
 import PayrollPage      from "../views/payroll/PayrollPage";
 import MyPayslipsPage   from "../views/payroll/MyPayslipsPage";
+import AuditLogPage     from "../views/audit/AuditLogPage";
 
 // Layout & guards
 import DefaultLayout  from "../layout/DefaultLayout";
@@ -46,6 +47,16 @@ const AppRoutes = () => {
         <Route path="attendance" element={<AttendancePage />} />
         <Route path="leaves"     element={<LeavePage />} />
         <Route path="payroll"    element={<PayrollPage />} />
+
+        {/* Security (SUPER_ADMIN only; the API enforces this too) */}
+        <Route
+          path="audit-logs"
+          element={
+            <ProtectedRoute roles={["SUPER_ADMIN"]}>
+              <AuditLogPage />
+            </ProtectedRoute>
+          }
+        />
 
         {/* My Account */}
         <Route path="my-leaves"       element={<MyLeavesPage />} />
