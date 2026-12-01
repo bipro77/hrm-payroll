@@ -228,8 +228,8 @@ export default function AttendancePage() {
       setTodayRecord(res.data);
       setSuccess("Checked in successfully at " + fmt(res.data.checkInTime));
       loadMyAttendance();
-    } catch (err: any) {
-      setError(err?.response?.data?.message || "Check-in failed");
+    } catch (err) {
+      setError(getApiErrorMessage(err, "Check-in failed"));
     } finally {
       setActionLoading(false);
     }
@@ -249,8 +249,8 @@ export default function AttendancePage() {
       );
       loadMyAttendance();
       loadSummary();
-    } catch (err: any) {
-      setError(err?.response?.data?.message || "Check-out failed");
+    } catch (err) {
+      setError(getApiErrorMessage(err, "Check-out failed"));
     } finally {
       setActionLoading(false);
     }
