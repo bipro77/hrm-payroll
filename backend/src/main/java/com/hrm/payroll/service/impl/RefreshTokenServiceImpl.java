@@ -2,8 +2,10 @@ package com.hrm.payroll.service.impl;
 
 import com.hrm.payroll.entity.RefreshToken;
 import com.hrm.payroll.entity.User;
+import com.hrm.payroll.enums.AuditAction;
 import com.hrm.payroll.exception.AuthenticationFailedException;
 import com.hrm.payroll.repository.RefreshTokenRepository;
+import com.hrm.payroll.service.AuditService;
 import com.hrm.payroll.service.RefreshTokenService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,6 +23,7 @@ import java.util.UUID;
 public class RefreshTokenServiceImpl implements RefreshTokenService {
 
     private final RefreshTokenRepository refreshTokenRepository;
+    private final AuditService auditService;
 
     @Value("${jwt.refresh-expiration-ms:604800000}")
     private long refreshExpirationMs;
@@ -39,8 +42,13 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
         return refreshTokenRepository.save(token);
     }
 
+    /**
+     * noRollbackFor is essential: reuse detection revokes the whole token family and then
+     * throws. Without it the exception rolls the revocation back and the stolen token family
+     * stays valid. The caller (AuthServiceImpl.refresh) must not roll back either.
+     */
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = AuthenticationFailedException.class)
     public RefreshToken rotate(String rawToken) {
         RefreshToken existing = refreshTokenRepository.findByToken(rawToken)
                 .orElseThrow(() -> new AuthenticationFailedException("Invalid refresh token"));
@@ -50,6 +58,9 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
             log.warn("Refresh token reuse detected for family={}, user={}",
                     existing.getFamilyId(), existing.getUser().getUsername());
             refreshTokenRepository.revokeAllByFamilyId(existing.getFamilyId());
+            auditService.recordSecurityEvent(AuditAction.REFRESH_TOKEN_REUSE_DETECTED,
+                    existing.getUser().getUsername(), "USER",
+                    String.valueOf(existing.getUser().getId()), "token family revoked");
             throw new AuthenticationFailedException("Refresh token reuse detected — please log in again");
         }
 
