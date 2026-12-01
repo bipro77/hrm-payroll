@@ -268,6 +268,14 @@ Access labels show the minimum role. Some endpoints also apply extra checks in t
 
 Nobody can change their own role or status. Role and status changes apply on the next request.
 
+### Audit trail (`/api/admin/audit-logs`)
+
+| Method | Path | Access | Description |
+|---|---|---|---|
+| GET | `/` | SUPER_ADMIN | Newest first. Optional filters: `action`, `actor`, `from`, `to` (ISO-8601 date-time), plus `page` and `size` (max 100). |
+
+The trail is read-only through the API. There is no endpoint to change or delete entries. ADMIN cannot read it, because it records what ADMIN users do.
+
 ### Employees (`/api/employees`)
 
 | Method | Path | Access | Description |
@@ -326,14 +334,15 @@ Errors use one JSON shape from the global handler, and the security layer uses t
 
 - **Passwords:** BCrypt hashes. Password fields are never serialised (`@JsonIgnore`).
 - **Access tokens:** Signed JWTs with a `role` claim, a `jti` and a 15-minute default lifetime. Each request is validated for signature, expiry and blacklist status. The user's role and active flag are then read from the database, so demotions and deactivations apply on the next request.
-- **Refresh tokens:** Stored server-side, rotated on each use, delivered in an HttpOnly cookie.
+- **Refresh tokens:** Stored server-side, rotated on each use, delivered in an HttpOnly cookie. Presenting a token that was already used revokes the whole token family (every token from that login) and is audited, so a stolen token stops working along with its replacements.
+- **Audit trail:** An append-only `audit_logs` table records failed and rate-limited logins, refresh-token reuse, password changes, user registration, role and status changes, employee deletion, and payroll generation, status changes and deletion. Each entry has the actor, the action, the affected record and a short detail. Entries never hold passwords or tokens. State changes are written in the same transaction as the change, so they commit or fail together. Security events are written in their own transaction so a failed login is still recorded. Read it through `GET /api/admin/audit-logs` (SUPER_ADMIN only).
 - **Logout and password change:** The current access token's `jti` goes into the Redis blacklist for its remaining lifetime.
 - **Brute force:** Login attempts are counted per window in Redis. Exceeding the limit triggers a temporary lockout.
 - **CORS:** Allowed origins come from `cors.allowed-origins`. Credentials are enabled only for those origins.
 - **CSRF:** Disabled, because the API is stateless and uses Bearer tokens. The refresh cookie is the only cookie-based credential, so keep `SERVER_COOKIE_SECURE=true` over HTTPS.
 - **Sensitive data:** Secrets belong in `.env` or the deployment environment. They must never be committed.
 
-- **Secrets in git history:** An early commit (`45d9cb2`) contained a `.env` with database credentials, and early commits of `application.properties` contained a weak JWT secret. Anyone who cloned the repository has them. Rotate `DB_PASS` and `JWT_SECRET` in every environment that ever used those values.
+- **Secrets in git history:** An early commit (`45d9cb2`) contained a `.env` with database credentials, and early commits of `application.properties` contained a weak JWT secret. Anyone who cloned the repository has them. Rotate `DB_PASS`, `JWT_SECRET` and the seeded `SUPER_ADMIN_PASSWORD` and `ADMIN_PASSWORD` in every environment that ever used those values. Rewriting history does not help once the repository has been cloned. The development stack's database and seeded admin passwords were rotated on 2026-12-01. Repeat the rotation in every other environment.
 
 To report a vulnerability, please contact the maintainer privately rather than opening a public issue.
 
@@ -349,10 +358,15 @@ cd backend
 Current tests:
 
 - `RoleTest`: role rank rules and the role lists used in authorisation
-- `AuthServiceImplTest`: authentication service logic, including the role-creation check
-- `HrmPayrollApplicationTests`: application context startup
+- `AuthServiceImplTest`: authentication service logic, including the role-creation check and login auditing
+- `UserAdminServiceTest`: role and status rules, session revocation and auditing
+- `RefreshTokenServiceImplTest`: rotation, expiry, and family revocation on token reuse
+- `AuditServiceImplTest`: actor resolution, truncation, fail-closed state changes, and fail-safe security events
+- `LeaveServiceImplTest`, `LeaveRequestValidationTest`: leave balance, self-review and date rules
+- `GlobalExceptionHandlerTest`: client errors map to 400, 404, 405 and 415, not 500
+- `HrmPayrollApplicationTests`: application context startup (needs PostgreSQL on `localhost:5432`)
 
-Coverage is still low. Attendance, leave, payroll and the security filters need tests (see the roadmap).
+Coverage is still low. Attendance, payroll and the security filters need tests (see the roadmap).
 
 ---
 
@@ -363,7 +377,7 @@ These are known gaps in the current code. They are listed here so that deployers
 1. **Baseline migration is hand-derived.** The schema lives in `backend/src/main/resources/db/migration` (Flyway, `V1__baseline_schema.sql`), written from the entity mappings. Production runs Hibernate with `ddl-auto=validate`, so the first deploy against an empty database is the real check. Run it against a disposable PostgreSQL 16 before a live deploy. Every later schema change needs a new `V<n>__` file.
 2. **The development compose file uses a default password.** `docker-compose.dev.yml` is for local use only. It publishes PostgreSQL and Redis on `127.0.0.1` only. Production compose does not publish them.
 3. **Payroll rates are constants in code.** Provident fund, professional tax and income tax rates need to move to configuration.
-4. **No audit log** for role changes, payroll changes or sensitive reads.
+4. **The audit trail does not record reads.** Sensitive reads (for example who viewed a payslip) are not logged, and there is no retention or export policy yet.
 5. **No Swagger or OpenAPI document** yet.
 
 ---
@@ -374,9 +388,9 @@ These are known gaps in the current code. They are listed here so that deployers
 - [x] Re-check user status and role on each request
 - [x] Record-level access for `EMPLOYEE` on employee reads
 - [x] Role change and user deactivation endpoints
-- [ ] Rotate credentials that appear in git history (see Security)
-- [ ] Refresh-token reuse detection with token-family revocation
-- [ ] Audit logging for role, payroll and access changes
+- [x] Rotate credentials that appear in git history (done for the development stack; repeat in every other environment, see Security)
+- [x] Refresh-token reuse detection with token-family revocation
+- [x] Audit logging for role, payroll and access changes
 - [x] Remove the development-only test endpoints from the codebase
 
 **Quality and operations**
