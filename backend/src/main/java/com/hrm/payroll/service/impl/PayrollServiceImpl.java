@@ -1,5 +1,6 @@
 package com.hrm.payroll.service.impl;
 
+import com.hrm.payroll.config.PayrollRates;
 import com.hrm.payroll.dto.*;
 import com.hrm.payroll.entity.Employee;
 import com.hrm.payroll.entity.Leave;
@@ -48,26 +49,8 @@ public class PayrollServiceImpl implements PayrollService {
     private final LeaveRepository      leaveRepository;
     private final AuditService         auditService;
 
-    // ── Salary component rates ────────────────────────────────────────────────
-    // Centralised as named constants — no magic numbers anywhere in the logic.
-
-    /** House Rent Allowance: 40 % of basic salary. */
-    private static final BigDecimal HRA_RATE               = new BigDecimal("0.40");
-
-    /** Transport Allowance: 10 % of basic salary. */
-    private static final BigDecimal TRANSPORT_RATE         = new BigDecimal("0.10");
-
-    /** Medical Allowance: 5 % of basic salary. */
-    private static final BigDecimal MEDICAL_RATE           = new BigDecimal("0.05");
-
-    /** Provident Fund: 12 % of basic salary (employee's contribution). */
-    private static final BigDecimal PF_RATE                = new BigDecimal("0.12");
-
-    /** Income Tax: simplified flat 5 % of gross salary. */
-    private static final BigDecimal INCOME_TAX_RATE        = new BigDecimal("0.05");
-
-    /** Professional Tax: flat ₹200 per month. */
-    private static final BigDecimal PROFESSIONAL_TAX_FLAT  = new BigDecimal("200.00");
+    // Salary component rates come from configuration (payroll.rates.*), see PayrollRates.
+    private final PayrollRates         rates;
 
     // ── Scale for intermediate BigDecimal operations ──────────────────────────
     private static final int SCALE = 2;
@@ -326,15 +309,15 @@ public class PayrollServiceImpl implements PayrollService {
         BigDecimal unpaidLeaveDays = calculateUnpaidLeaveDays(employee.getId(), month, year);
 
         // ── Earnings ─────────────────────────────────────────────────────────
-        BigDecimal hra               = percent(basic, HRA_RATE);
-        BigDecimal transport         = percent(basic, TRANSPORT_RATE);
-        BigDecimal medical           = percent(basic, MEDICAL_RATE);
+        BigDecimal hra               = percent(basic, rates.houseRentAllowance());
+        BigDecimal transport         = percent(basic, rates.transportAllowance());
+        BigDecimal medical           = percent(basic, rates.medicalAllowance());
         BigDecimal gross             = basic.add(hra).add(transport).add(medical);
 
         // ── Deductions ────────────────────────────────────────────────────────
-        BigDecimal pf                = percent(basic, PF_RATE);
-        BigDecimal professionalTax   = PROFESSIONAL_TAX_FLAT.setScale(SCALE, RoundingMode.HALF_UP);
-        BigDecimal incomeTax         = percent(gross, INCOME_TAX_RATE);
+        BigDecimal pf                = percent(basic, rates.providentFund());
+        BigDecimal professionalTax   = rates.professionalTaxFlat().setScale(SCALE, RoundingMode.HALF_UP);
+        BigDecimal incomeTax         = percent(gross, rates.incomeTax());
 
         // Per-day salary for unpaid leave deduction
         BigDecimal perDaySalary      = workingDays > 0
