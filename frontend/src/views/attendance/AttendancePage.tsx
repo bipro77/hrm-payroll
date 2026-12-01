@@ -311,8 +311,8 @@ export default function AttendancePage() {
       }
       closeOverride();
       loadAllAttendance();
-    } catch (err: any) {
-      setError(err?.response?.data?.message || "Failed to save attendance record");
+    } catch (err) {
+      setError(getApiErrorMessage(err, "Failed to save attendance record"));
     } finally {
       setOverrideSaving(false);
     }

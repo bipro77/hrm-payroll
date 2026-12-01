@@ -14,6 +14,7 @@ import {
   CRow,
   CSpinner,
 } from "@coreui/react";
+import { getApiErrorMessage } from "../../api/errors";
 import { resetPassword } from "../../auth/authService";
 
 const passwordPattern = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).+$/;
@@ -91,10 +92,9 @@ export default function ResetPasswordPage() {
       navigate("/login", {
         state: { message: "Password reset successfully. Please sign in." },
       });
-    } catch (err: any) {
+    } catch (err) {
       setError(
-        err?.response?.data?.message ||
-        "Failed to reset password. The link may have expired."
+        getApiErrorMessage(err, "Failed to reset password. The link may have expired.")
       );
     } finally {
       setLoading(false);

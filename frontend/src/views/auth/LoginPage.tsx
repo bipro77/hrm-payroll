@@ -14,6 +14,8 @@ import {
   CRow,
   CSpinner,
 } from "@coreui/react";
+import { isAxiosError } from "axios";
+import { getApiErrorMessage } from "../../api/errors";
 import { login } from "../../auth/authService";
 
 interface LocationState {
@@ -79,14 +81,13 @@ export default function LoginPage() {
         password,
       });
       navigate(redirectTo, { replace: true });
-    } catch (err: any) {
-      const message =
-        err?.response?.data?.message ||
-        (err?.code === "ECONNABORTED"
+    } catch (err) {
+      const timedOut = isAxiosError(err) && err.code === "ECONNABORTED";
+      setError(
+        timedOut
           ? "The server took too long to respond."
-          : "Unable to sign in right now.");
-
-      setError(message);
+          : getApiErrorMessage(err, "Unable to sign in right now.")
+      );
     } finally {
       setLoading(false);
     }

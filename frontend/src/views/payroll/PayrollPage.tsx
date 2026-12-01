@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import API from "../../api/axios";
+import { getApiErrorMessage } from "../../api/errors";
 import { getRole } from "../../auth/authStorage";
 import {
   CAlert,
@@ -245,8 +246,8 @@ export default function PayrollPage() {
       setSuccess("Payroll generated successfully");
       setShowGenerate(false);
       loadPayrolls();
-    } catch (err: any) {
-      setGenerateError(err?.response?.data?.message || "Failed to generate payroll");
+    } catch (err) {
+      setGenerateError(getApiErrorMessage(err, "Failed to generate payroll"));
     } finally {
       setGenerating(false);
     }
@@ -276,8 +277,8 @@ export default function PayrollPage() {
       setSuccess(`Bulk generation complete — ${count} payroll record${count !== 1 ? "s" : ""} created`);
       setShowBulk(false);
       loadPayrolls();
-    } catch (err: any) {
-      setBulkError(err?.response?.data?.message || "Bulk generation failed");
+    } catch (err) {
+      setBulkError(getApiErrorMessage(err, "Bulk generation failed"));
     } finally {
       setBulking(false);
     }
@@ -306,8 +307,8 @@ export default function PayrollPage() {
       setSuccess(`Payroll #${statusTarget.id} status updated to ${res.data.status}`);
       setStatusTarget(null);
       loadPayrolls();
-    } catch (err: any) {
-      setStatusError(err?.response?.data?.message || "Status update failed");
+    } catch (err) {
+      setStatusError(getApiErrorMessage(err, "Status update failed"));
     } finally {
       setUpdatingStatus(false);
     }
@@ -338,8 +339,8 @@ export default function PayrollPage() {
       setSuccess("Payroll record deleted");
       if (payrolls.length === 1 && page > 0) setPage((p) => p - 1);
       else loadPayrolls();
-    } catch (err: any) {
-      setError(err?.response?.data?.message || "Failed to delete payroll");
+    } catch (err) {
+      setError(getApiErrorMessage(err, "Failed to delete payroll"));
     }
   };
 

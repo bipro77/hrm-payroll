@@ -95,16 +95,14 @@ const DashboardPage = () => {
 
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [recentLeaves, setRecentLeaves] = useState<RecentLeave[]>([]);
-  const [statsLoading, setStatsLoading] = useState(true);
-  const [leavesLoading, setLeavesLoading] = useState(true);
+  // Only managers load stats, so only they start in the loading state. This avoids setting
+  // state synchronously inside the effect for everyone else.
+  const [statsLoading, setStatsLoading] = useState(isManager);
+  const [leavesLoading, setLeavesLoading] = useState(isManager);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!isManager) {
-      setStatsLoading(false);
-      setLeavesLoading(false);
-      return;
-    }
+    if (!isManager) return;
 
     // Current period for the payroll stat
     const now = new Date();

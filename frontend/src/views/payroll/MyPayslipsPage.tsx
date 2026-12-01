@@ -117,20 +117,32 @@ export default function MyPayslipsPage() {
 
   const size = 10;
 
-  const loadPayslips = () => {
-    setLoading(true);
-    setError("");
+  // The spinner is switched on when the page changes (goToPage), not inside the effect,
+  // which only reacts to the response. `loading` starts true for the first load.
+  useEffect(() => {
+    let cancelled = false; // ignore a response that arrives after the page changed again
 
     API.get("/payroll/my", { params: { page, size } })
       .then((res) => {
+        if (cancelled) return;
+        setError("");
         setPayslips(res.data.content);
         setTotal(res.data.totalElements);
       })
-      .catch(() => setError("Failed to load your payslips"))
-      .finally(() => setLoading(false));
-  };
+      .catch(() => {
+        if (!cancelled) setError("Failed to load your payslips");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
 
-  useEffect(() => { loadPayslips(); }, [page]);
+    return () => { cancelled = true; };
+  }, [page]);
+
+  const goToPage = (next: number) => {
+    setLoading(true);
+    setPage(next);
+  };
 
   const viewDetail = (payslip: PayrollSummary) => {
     setDetailError("");
@@ -216,7 +228,7 @@ export default function MyPayslipsPage() {
                 <CButton
                   color="secondary"
                   disabled={page === 0}
-                  onClick={() => setPage((p) => p - 1)}
+                  onClick={() => goToPage(page - 1)}
                 >
                   Prev
                 </CButton>
@@ -224,7 +236,7 @@ export default function MyPayslipsPage() {
                 <CButton
                   color="secondary"
                   disabled={(page + 1) * size >= total}
-                  onClick={() => setPage((p) => p + 1)}
+                  onClick={() => goToPage(page + 1)}
                 >
                   Next
                 </CButton>

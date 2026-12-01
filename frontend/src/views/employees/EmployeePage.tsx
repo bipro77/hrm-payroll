@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import API from "../../api/axios";
+import { getApiErrorMessage } from "../../api/errors";
 import {
   CAlert,
   CCard,
@@ -130,9 +131,9 @@ export default function EmployeePage() {
       );
       setSuccess("Employee updated successfully");
       closeEditModal();
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      setError(err?.response?.data?.message || "Failed to update employee");
+      setError(getApiErrorMessage(err, "Failed to update employee"));
     } finally {
       setSaving(false);
     }
@@ -158,9 +159,9 @@ export default function EmployeePage() {
       } else {
         loadEmployees();
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      setError(err?.response?.data?.message || "Failed to delete employee");
+      setError(getApiErrorMessage(err, "Failed to delete employee"));
     } finally {
       setDeletingId(null);
     }
