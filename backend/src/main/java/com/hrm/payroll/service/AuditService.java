@@ -29,6 +29,17 @@ public interface AuditService {
     void recordSecurityEvent(AuditAction action, String actor, String targetType,
                              String targetId, String details);
 
+    /**
+     * Records that the authenticated caller read sensitive data (someone else's payslip,
+     * the employee list with salaries, the audit trail itself).
+     *
+     * Reads run inside read-only transactions, where a normal audit insert is not allowed, so
+     * this writes in its own transaction. A failure to write is logged and swallowed: an
+     * audit outage must not take the application's read paths down (the trade-off is a
+     * possible gap in the read trail, which the error log makes visible).
+     */
+    void recordRead(AuditAction action, String targetType, String targetId, String details);
+
     /** Newest first. Every filter is optional. */
     Page<AuditLogResponse> search(AuditAction action, String actor,
                                   Instant from, Instant to, Pageable pageable);

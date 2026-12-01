@@ -4,13 +4,21 @@ import org.springframework.security.access.prepost.PreAuthorize;
 
 import com.hrm.payroll.dto.EmployeeDto;
 import com.hrm.payroll.dto.PagedResponse;
+import com.hrm.payroll.entity.Role;
+import com.hrm.payroll.enums.AuditAction;
+import com.hrm.payroll.service.AuditService;
 import com.hrm.payroll.service.EmployeeService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.Arrays;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * REST controller for Employee resource management.
@@ -29,7 +37,19 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class EmployeeController {
 
+    // Authorities (ROLE_ prefix) of users who may read other people's employee records.
+    private static final Set<String> PRIVILEGED_AUTHORITIES = Arrays.stream(Role.EMPLOYEE_WRITE_ROLES)
+            .map(role -> Role.AUTHORITY_PREFIX + role)
+            .collect(Collectors.toUnmodifiableSet());
+
     private final EmployeeService employeeService;
+    private final AuditService auditService;
+
+    /** HR manager or above. An EMPLOYEE reading their own record is not audited. */
+    private static boolean isPrivileged(Authentication authentication) {
+        return authentication.getAuthorities().stream()
+                .anyMatch(authority -> PRIVILEGED_AUTHORITIES.contains(authority.getAuthority()));
+    }
 
     /**
      * Creates a new employee.
@@ -63,6 +83,10 @@ public class EmployeeController {
         Page<EmployeeDto> employeePage =
                 employeeService.getAllEmployees(pageable);
 
+        // The list includes salaries, and this endpoint is HR-only.
+        auditService.recordRead(AuditAction.EMPLOYEE_LIST_VIEWED, "EMPLOYEE", null,
+                "page=" + page + " size=" + size);
+
         return PagedResponse.<EmployeeDto>builder()
                 .content(employeePage.getContent())
                 .page(employeePage.getNumber())
@@ -82,9 +106,16 @@ public class EmployeeController {
     @PreAuthorize("hasAnyRole('HR_MANAGER', 'ADMIN', 'SUPER_ADMIN') or @employeeAccess.isOwnRecord(#id, authentication)")
     @GetMapping("/{id}")
     public ResponseEntity<EmployeeDto> getEmployee(
-            @PathVariable Long id) {
+            @PathVariable Long id,
+            Authentication authentication) {
 
-        return ResponseEntity.ok(employeeService.getEmployeeById(id));
+        EmployeeDto employee = employeeService.getEmployeeById(id);
+
+        if (isPrivileged(authentication)) {
+            auditService.recordRead(AuditAction.EMPLOYEE_VIEWED, "EMPLOYEE", String.valueOf(id), null);
+        }
+
+        return ResponseEntity.ok(employee);
     }
 
     /**

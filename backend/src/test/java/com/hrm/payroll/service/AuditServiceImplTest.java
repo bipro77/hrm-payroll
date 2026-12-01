@@ -136,6 +136,32 @@ class AuditServiceImplTest {
     }
 
     @Test
+    void readAuditUsesTheAuthenticatedUserAndTheirOwnTransaction() {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken("hr.manager", null,
+                        AuthorityUtils.createAuthorityList("ROLE_HR_MANAGER")));
+
+        service.recordRead(AuditAction.PAYROLL_VIEWED, "PAYROLL", "42", "employeeId=7");
+
+        AuditLog entry = savedEntry();
+        assertThat(entry.getActor()).isEqualTo("hr.manager");
+        assertThat(entry.getAction()).isEqualTo(AuditAction.PAYROLL_VIEWED);
+        assertThat(entry.getTargetId()).isEqualTo("42");
+        // Reads run in read-only transactions, so the entry must use a separate transaction.
+        verify(transactionManager).getTransaction(
+                org.mockito.ArgumentMatchers.argThat(def -> def.getPropagationBehavior()
+                        == org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW));
+    }
+
+    @Test
+    void readAuditNeverBreaksTheReadWhenTheAuditWriteFails() {
+        when(repository.save(any())).thenThrow(new IllegalStateException("db down"));
+
+        assertThatCode(() -> service.recordRead(AuditAction.EMPLOYEE_LIST_VIEWED, "EMPLOYEE", null, null))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void searchMapsEntriesToResponses() {
         Instant now = Instant.now();

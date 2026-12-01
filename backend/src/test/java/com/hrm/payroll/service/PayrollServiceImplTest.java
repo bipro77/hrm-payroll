@@ -173,6 +173,74 @@ class PayrollServiceImplTest {
         verify(auditService, never()).record(any(), any(), any(), any());
     }
 
+    // ── Sensitive reads ──────────────────────────────────────────────────────
+
+    private Payroll storedPayroll() {
+        Payroll payroll = Payroll.builder()
+                .id(5L).employee(employee).month(10).year(2026)
+                .status(PayrollStatus.DRAFT).generatedBy(hr).build();
+        when(payrollRepository.findById(5L)).thenReturn(Optional.of(payroll));
+        return payroll;
+    }
+
+    @Test
+    void anHrManagerViewingSomeoneElsesPayslipIsAudited() {
+        storedPayroll();
+
+        serviceWith(DEFAULT_RATES).getPayrollById(5L, "hr");
+
+        verify(auditService).recordRead(AuditAction.PAYROLL_VIEWED, "PAYROLL", "5", "employeeId=7");
+    }
+
+    @Test
+    void anHrManagerViewingTheirOwnPayslipIsNotAudited() {
+        storedPayroll();
+        hr.setEmployee(employee); // the HR manager is employee 7 themselves
+
+        serviceWith(DEFAULT_RATES).getPayrollById(5L, "hr");
+
+        verify(auditService, never()).recordRead(any(), any(), any(), any());
+    }
+
+    @Test
+    void anEmployeeViewingTheirOwnPayslipIsNotAudited() {
+        storedPayroll();
+        User owner = User.builder().id(3L).username("emp").role(Role.EMPLOYEE).employee(employee).build();
+        when(userRepository.findByUsername("emp")).thenReturn(Optional.of(owner));
+
+        serviceWith(DEFAULT_RATES).getPayrollById(5L, "emp");
+
+        verify(auditService, never()).recordRead(any(), any(), any(), any());
+    }
+
+    @Test
+    void listingEveryonesPayrollIsAudited() {
+        when(payrollRepository.findAllWithFilters(any(), any(), any(), any()))
+                .thenReturn(org.springframework.data.domain.Page.empty());
+
+        serviceWith(DEFAULT_RATES).getAllPayrolls(10, 2026, null,
+                org.springframework.data.domain.PageRequest.of(0, 10));
+
+        verify(auditService).recordRead(eq(AuditAction.PAYROLL_LIST_VIEWED), eq("PAYROLL"), any(),
+                eq("all payroll month=10 year=2026 status=null"));
+    }
+
+    @Test
+    void anHrManagerListingAnotherEmployeesPayrollIsAuditedButNotTheirOwn() {
+        when(employeeRepository.existsById(anyLong())).thenReturn(true);
+        when(payrollRepository.findByEmployee_IdOrderByYearDescMonthDesc(anyLong(), any()))
+                .thenReturn(org.springframework.data.domain.Page.empty());
+        PayrollServiceImpl service = serviceWith(DEFAULT_RATES);
+
+        service.getPayrollsByEmployee(7L, "hr", org.springframework.data.domain.PageRequest.of(0, 10));
+        verify(auditService).recordRead(eq(AuditAction.PAYROLL_LIST_VIEWED), eq("EMPLOYEE"), eq("7"), any());
+
+        org.mockito.Mockito.clearInvocations(auditService);
+        hr.setEmployee(employee);
+        service.getPayrollsByEmployee(7L, "hr", org.springframework.data.domain.PageRequest.of(0, 10));
+        verify(auditService, never()).recordRead(any(), any(), any(), any());
+    }
+
     private String monthLabel() {
         // Mirrors PayrollServiceImpl.monthYearLabel (MM/yyyy) for October 2026.
         return "10/2026";

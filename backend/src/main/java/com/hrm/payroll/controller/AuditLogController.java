@@ -51,6 +51,10 @@ public class AuditLogController {
 
         Page<AuditLogResponse> result = auditService.search(action, actor, from, to, pageable);
 
+        // Watch the watchers: opening the trail is itself recorded.
+        auditService.recordRead(AuditAction.AUDIT_LOG_VIEWED, "AUDIT_LOG", null,
+                "action=" + action + " actor=" + actor + " page=" + page);
+
         return PagedResponse.<AuditLogResponse>builder()
                 .content(result.getContent())
                 .page(result.getNumber())

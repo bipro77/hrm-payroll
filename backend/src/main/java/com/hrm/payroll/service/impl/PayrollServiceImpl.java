@@ -174,6 +174,11 @@ public class PayrollServiceImpl implements PayrollService {
             throw new ResourceNotFoundException("Employee", "id", employeeId);
         }
 
+        if (isPrivilegedViewOfAnother(user, employeeId)) {
+            auditService.recordRead(AuditAction.PAYROLL_LIST_VIEWED, "EMPLOYEE",
+                    String.valueOf(employeeId), "payroll history of employee " + employeeId);
+        }
+
         return payrollRepository
                 .findByEmployee_IdOrderByYearDescMonthDesc(employeeId, pageable)
                 .map(this::toSummaryResponse);
@@ -199,9 +204,15 @@ public class PayrollServiceImpl implements PayrollService {
             }
         }
 
-        return payrollRepository
+        Page<PayrollSummaryResponse> result = payrollRepository
                 .findAllWithFilters(month, year, status, pageable)
                 .map(this::toSummaryResponse);
+
+        // This endpoint is HR-only, so every call is a privileged read of everyone's pay.
+        auditService.recordRead(AuditAction.PAYROLL_LIST_VIEWED, "PAYROLL", null,
+                "all payroll month=" + month + " year=" + year + " status=" + status);
+
+        return result;
     }
 
     // =========================================================================
@@ -223,7 +234,25 @@ public class PayrollServiceImpl implements PayrollService {
             }
         }
 
+        if (isPrivilegedViewOfAnother(user, payroll.getEmployee().getId())) {
+            auditService.recordRead(AuditAction.PAYROLL_VIEWED, "PAYROLL", String.valueOf(payrollId),
+                    "employeeId=" + payroll.getEmployee().getId());
+        }
+
         return toFullResponse(payroll);
+    }
+
+    /**
+     * True when an HR manager or above reads data that belongs to someone else. Reading your
+     * own record is not audited (it would be noise), and ordinary employees cannot read
+     * other people's records at all.
+     */
+    private boolean isPrivilegedViewOfAnother(User viewer, Long employeeId) {
+        if (!viewer.getRole().isAtLeast(Role.HR_MANAGER)) {
+            return false;
+        }
+        Employee own = viewer.getEmployee();
+        return own == null || !own.getId().equals(employeeId);
     }
 
     // =========================================================================

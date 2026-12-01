@@ -52,12 +52,22 @@ public class AuditServiceImpl implements AuditService {
     @Override
     public void recordSecurityEvent(AuditAction action, String actor, String targetType,
                                     String targetId, String details) {
-        AuditLog entry = build(action, actor, targetType, targetId, details);
+        writeIndependently(build(action, actor, targetType, targetId, details));
+    }
+
+    @Override
+    public void recordRead(AuditAction action, String targetType, String targetId, String details) {
+        writeIndependently(build(action, currentActor(), targetType, targetId, details));
+    }
+
+    /** Own transaction, and a failure is logged but never thrown (see the interface docs). */
+    private void writeIndependently(AuditLog entry) {
         try {
             independentTransaction.executeWithoutResult(status -> auditLogRepository.save(entry));
         } catch (RuntimeException ex) {
-            // Never let a logging failure replace the real authentication error.
-            log.error("Could not write audit entry action={} actor={}", action, entry.getActor(), ex);
+            // Never let a logging failure replace the real error or break a read path.
+            log.error("Could not write audit entry action={} actor={}",
+                    entry.getAction(), entry.getActor(), ex);
         }
     }
 

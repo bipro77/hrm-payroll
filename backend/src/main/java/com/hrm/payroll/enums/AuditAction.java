@@ -26,5 +26,13 @@ public enum AuditAction {
     PAYROLL_GENERATED,
     PAYROLL_BULK_GENERATED,
     PAYROLL_STATUS_CHANGED,
-    PAYROLL_DELETED
+    PAYROLL_DELETED,
+
+    // ── Sensitive reads (privileged users reading other people's data) ───────
+    // One entry per request, never one per row. A person reading their own record is not logged.
+    PAYROLL_VIEWED,
+    PAYROLL_LIST_VIEWED,
+    EMPLOYEE_VIEWED,
+    EMPLOYEE_LIST_VIEWED,
+    AUDIT_LOG_VIEWED
 }

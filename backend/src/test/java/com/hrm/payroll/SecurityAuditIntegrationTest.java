@@ -157,6 +157,23 @@ class SecurityAuditIntegrationTest extends FullStackTestBase {
     }
 
     @Test
+    void privilegedReadsOfEmployeeAndPayrollDataAreAudited() {
+        String superAdminToken = accessToken(SUPER_ADMIN, SUPER_ADMIN_PASSWORD);
+        String adminToken = accessToken(ADMIN, ADMIN_PASSWORD);
+
+        assertThat(get("/api/employees", adminToken).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(get("/api/payroll", adminToken).getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        // Reads write their audit entry in their own transaction, so it is visible straight away.
+        assertThat(auditEntries(superAdminToken, "action=EMPLOYEE_LIST_VIEWED&actor=" + ADMIN)).isNotEmpty();
+        assertThat(auditEntries(superAdminToken, "action=PAYROLL_LIST_VIEWED&actor=" + ADMIN)).isNotEmpty();
+
+        // Opening the audit trail is itself recorded.
+        auditEntries(superAdminToken, "size=1");
+        assertThat(auditEntries(superAdminToken, "action=AUDIT_LOG_VIEWED&actor=" + SUPER_ADMIN)).isNotEmpty();
+    }
+
+    @Test
     void routingMistakesReturnClientErrorsNotServerErrors() {
         String adminToken = accessToken(ADMIN, ADMIN_PASSWORD);
 
