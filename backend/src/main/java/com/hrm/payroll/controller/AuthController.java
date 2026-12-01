@@ -12,8 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Set;
@@ -86,11 +85,13 @@ public class AuthController {
 
     @PostMapping("/change-password")
     public ResponseEntity<ChangePasswordResponse> changePassword(
-            @AuthenticationPrincipal UserDetails userDetails,
+            Authentication authentication,
             @Valid @RequestBody ChangePasswordRequest request,
             HttpServletRequest httpRequest) {
+        // JwtAuthFilter stores the username as the principal, so read it from the Authentication
+        // like every other controller. A UserDetails principal is never present.
         String accessToken = extractBearerToken(httpRequest);
-        return ResponseEntity.ok(authService.changePassword(userDetails.getUsername(), request, accessToken));
+        return ResponseEntity.ok(authService.changePassword(authentication.getName(), request, accessToken));
     }
 
     private String resolveClientIp(HttpServletRequest request) {
