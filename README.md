@@ -218,7 +218,7 @@ The backend loads an optional `.env` file from the project root through `spring.
 
 | Profile | Database | Redis | Schema | Extras |
 |---|---|---|---|---|
-| `dev` | Local PostgreSQL | localhost | `update` | Demo employee seed; `TestController` endpoints |
+| `dev` | Local PostgreSQL | localhost | `update` | Demo employee seed |
 | `prod` | `hrm-db` container | `redis` container | Flyway migrates, then `validate` | Secure cookies by default |
 
 ---
@@ -362,11 +362,9 @@ These are known gaps in the current code. They are listed here so that deployers
 
 1. **Baseline migration is hand-derived.** The schema lives in `backend/src/main/resources/db/migration` (Flyway, `V1__baseline_schema.sql`), written from the entity mappings. Production runs Hibernate with `ddl-auto=validate`, so the first deploy against an empty database is the real check. Run it against a disposable PostgreSQL 16 before a live deploy. Every later schema change needs a new `V<n>__` file.
 2. **The development compose file uses a default password.** `docker-compose.dev.yml` is for local use only. It publishes PostgreSQL and Redis on `127.0.0.1` only. Production compose does not publish them.
-3. **Development test endpoints.** `TestController` (`/api/hello`, `/api/greeting`) exists only in the `dev` profile.
-4. **No reuse detection for refresh tokens.** Rotation is implemented, but token-family revocation is not.
-5. **Payroll rates are constants in code.** Provident fund, professional tax and income tax rates need to move to configuration.
-6. **No audit log** for role changes, payroll changes or sensitive reads.
-7. **No Swagger or OpenAPI document** yet.
+3. **Payroll rates are constants in code.** Provident fund, professional tax and income tax rates need to move to configuration.
+4. **No audit log** for role changes, payroll changes or sensitive reads.
+5. **No Swagger or OpenAPI document** yet.
 
 ---
 
@@ -379,7 +377,7 @@ These are known gaps in the current code. They are listed here so that deployers
 - [ ] Rotate credentials that appear in git history (see Security)
 - [ ] Refresh-token reuse detection with token-family revocation
 - [ ] Audit logging for role, payroll and access changes
-- [ ] Remove the development-only test endpoints from the codebase
+- [x] Remove the development-only test endpoints from the codebase
 
 **Quality and operations**
 - [x] Flyway migrations, with `validate` against the migrated schema
