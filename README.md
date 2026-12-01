@@ -3,6 +3,7 @@
 [![Java](https://img.shields.io/badge/Java-21-orange)](#tech-stack)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5-brightgreen)](#tech-stack)
 [![React](https://img.shields.io/badge/React-19-61dafb)](#tech-stack)
+[![CI](https://github.com/bipro77/hrm-payroll/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/bipro77/hrm-payroll/actions/workflows/ci.yml)
 [![Status](https://img.shields.io/badge/status-active%20development-yellow)](#roadmap)
 
 PayCore is a role-aware HR and payroll platform for small and mid-size businesses. It covers employee records, attendance, leave and payroll in one web application, with a stateless REST API secured by JWT and role-based access control.
@@ -411,7 +412,7 @@ These are known gaps in the current code. They are listed here so that deployers
 - [x] Verify the V1 baseline against a live PostgreSQL 16 (integration tests with Testcontainers; running them in CI is still open)
 - [ ] Tests for attendance, leave, payroll and security filters
 - [ ] OpenAPI / Swagger documentation
-- [ ] CI pipeline with GitHub Actions (build, test, container image)
+- [x] CI pipeline with GitHub Actions (build, test, container image). Branch protection on `main` must still be switched on in GitHub, see Continuous integration
 - [ ] Health and metrics endpoints for monitoring
 
 **Features**
@@ -430,7 +431,29 @@ These are known gaps in the current code. They are listed here so that deployers
 - Work on a feature branch and open a pull request into `main`.
 - Keep commits focused. Use present-tense messages, for example `Add leave cancellation endpoint`.
 - New endpoints need an access rule in `SecurityConfig` or a `@PreAuthorize` annotation, plus a test.
-- Run `./mvnw test` before opening a pull request.
+- Run `./mvnw test` before opening a pull request. CI repeats the check, but a local run is faster feedback.
+
+### Continuous integration
+
+GitHub Actions (`.github/workflows/ci.yml`) checks every push to `dev` and `main` and every pull request into either branch. It runs on GitHub's servers, on a clean temporary machine. It never touches a live system and needs no secrets.
+
+| Job | What it runs |
+|---|---|
+| Backend tests | `./mvnw verify` on Java 21: all unit tests and the Testcontainers integration tests (real PostgreSQL 16 and Redis) |
+| Frontend checks | `npm ci`, `npm run lint` (fails on errors), `npm run build` (type-check and bundle) on Node 20 |
+| Docker build | Builds both production images without pushing them |
+| CI gate | Passes only if the three jobs above all passed |
+
+A newer push to the same branch cancels the older run, except on `main`. Dependabot (`.github/dependabot.yml`) opens one grouped dependency update pull request per ecosystem each week, against `dev`.
+
+To run the same checks locally:
+
+```bash
+cd backend && ./mvnw verify                       # needs Docker running
+cd frontend && npm ci && npm run lint && npm run build
+```
+
+**Make CI block bad changes.** A workflow only reports. To stop a failing change reaching `main`, turn on branch protection in GitHub (Settings, then Rules, then Rulesets, or Branches): require a pull request before merging, require the status check **CI gate** to pass, and require the branch to be up to date. Without this, CI still runs but cannot stop a merge.
 
 ---
 
