@@ -8,6 +8,7 @@ import com.hrm.payroll.entity.Role;
 import com.hrm.payroll.service.RefreshTokenService;
 import com.hrm.payroll.service.TokenBlacklistService;
 import com.hrm.payroll.entity.User;
+import com.hrm.payroll.enums.AuditAction;
 import com.hrm.payroll.exception.AuthenticationFailedException;
 import com.hrm.payroll.exception.DuplicateResourceException;
 import com.hrm.payroll.repository.UserRepository;
@@ -32,7 +33,11 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -45,6 +50,7 @@ class AuthServiceImplTest {
     private final UserRepository userRepository = mock(UserRepository.class);
     private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
     private final RoleSecurityService roleSecurityService = new RoleSecurityService();
+    private final AuditService auditService = mock(AuditService.class);
     private final LoginRateLimiter rateLimiter = mock(LoginRateLimiter.class);
     private final CookieHelper cookieHelper = mock(CookieHelper.class);
     private final HttpServletResponse httpResponse = mock(HttpServletResponse.class);
@@ -57,6 +63,7 @@ class AuthServiceImplTest {
             userRepository,
             passwordEncoder,
             roleSecurityService,
+            auditService,
             rateLimiter,
             cookieHelper
     );
@@ -108,6 +115,24 @@ class AuthServiceImplTest {
         assertThatThrownBy(() -> authService.login(request, httpResponse))
                 .isInstanceOf(AuthenticationFailedException.class)
                 .hasMessage("Invalid username or password");
+        verify(auditService).recordSecurityEvent(
+                eq(AuditAction.LOGIN_FAILED), eq("admin"), eq("USER"), isNull(), contains("bad_credentials"));
+    }
+
+    @Test
+    void loginIsAuditedWhenRateLimited() {
+        AuthRequest request = AuthRequest.builder()
+                .username("admin")
+                .password("whatever")
+                .build();
+
+        when(rateLimiter.isAllowed(any())).thenReturn(false);
+
+        assertThatThrownBy(() -> authService.login(request, httpResponse))
+                .isInstanceOf(AuthenticationFailedException.class);
+        verify(auditService).recordSecurityEvent(
+                eq(AuditAction.LOGIN_BLOCKED_RATE_LIMIT), eq("admin"), eq("USER"), isNull(), any());
+        verify(authenticationManager, never()).authenticate(any());
     }
 
     @Test

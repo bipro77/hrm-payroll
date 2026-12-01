@@ -4,6 +4,7 @@ import com.hrm.payroll.dto.*;
 import com.hrm.payroll.entity.RefreshToken;
 import com.hrm.payroll.entity.Role;
 import com.hrm.payroll.entity.User;
+import com.hrm.payroll.enums.AuditAction;
 import com.hrm.payroll.exception.AuthenticationFailedException;
 import com.hrm.payroll.exception.BadRequestException;
 import com.hrm.payroll.exception.DuplicateResourceException;
@@ -38,6 +39,7 @@ public class AuthServiceImpl implements AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final RoleSecurityService roleSecurityService;
+    private final AuditService auditService;
 
     private final LoginRateLimiter rateLimiter;
     private final CookieHelper cookieHelper;
@@ -51,6 +53,8 @@ public class AuthServiceImpl implements AuthService {
 
         if (!rateLimiter.isAllowed(ip)) {
             log.warn("Rate limit exceeded for IP: {}", ip);
+            auditService.recordSecurityEvent(AuditAction.LOGIN_BLOCKED_RATE_LIMIT, username,
+                    "USER", null, "ip=" + ip);
             throw new AuthenticationFailedException("Too many login attempts — please try again later");
         }
 
@@ -61,10 +65,14 @@ public class AuthServiceImpl implements AuthService {
         } catch (DisabledException ex) {
             rateLimiter.recordFailure(ip);
             log.warn("Disabled account login attempt: {}", username);
+            auditService.recordSecurityEvent(AuditAction.LOGIN_FAILED, username,
+                    "USER", null, "reason=account_disabled ip=" + ip);
             throw new AuthenticationFailedException("Account is disabled");
         } catch (BadCredentialsException ex) {
             rateLimiter.recordFailure(ip);
             log.warn("Invalid login attempt: {}", username);
+            auditService.recordSecurityEvent(AuditAction.LOGIN_FAILED, username,
+                    "USER", null, "reason=bad_credentials ip=" + ip);
             throw new AuthenticationFailedException("Invalid username or password");
         }
 
@@ -89,8 +97,10 @@ public class AuthServiceImpl implements AuthService {
         );
     }
 
+    // noRollbackFor: see RefreshTokenServiceImpl.rotate; a rollback here would undo the
+    // family revocation performed when token reuse is detected.
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = AuthenticationFailedException.class)
     public RefreshResponse refresh(String rawRefreshToken, HttpServletResponse response) {
         RefreshToken rotated = refreshTokenService.rotate(rawRefreshToken);
         User user = rotated.getUser();
@@ -146,6 +156,8 @@ public class AuthServiceImpl implements AuthService {
                 .build();
 
         User savedUser = userRepository.save(user);
+        auditService.record(AuditAction.USER_REGISTERED, "USER", String.valueOf(savedUser.getId()),
+                "user=" + savedUser.getUsername() + " role=" + savedUser.getRole());
         log.info("User registered: {}", savedUser.getUsername());
 
         return new RegisterResponse(
@@ -176,6 +188,7 @@ public class AuthServiceImpl implements AuthService {
 
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
         userRepository.save(user);
+        auditService.record(AuditAction.PASSWORD_CHANGED, "USER", String.valueOf(user.getId()), null);
 
         // Revoke all refresh tokens so other sessions are forced to log in again
         refreshTokenService.revokeAllForUser(user);

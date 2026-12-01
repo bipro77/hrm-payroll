@@ -3,6 +3,7 @@ package com.hrm.payroll.service;
 import com.hrm.payroll.dto.UserAdminResponse;
 import com.hrm.payroll.entity.Role;
 import com.hrm.payroll.entity.User;
+import com.hrm.payroll.enums.AuditAction;
 import com.hrm.payroll.exception.ResourceNotFoundException;
 import com.hrm.payroll.repository.UserRepository;
 import com.hrm.payroll.service.impl.UserAdminService;
@@ -18,9 +19,12 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -28,6 +32,7 @@ class UserAdminServiceTest {
 
     @Mock private UserRepository userRepository;
     @Mock private RefreshTokenService refreshTokenService;
+    @Mock private AuditService auditService;
 
     private UserAdminService service;
 
@@ -37,7 +42,7 @@ class UserAdminServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new UserAdminService(userRepository, refreshTokenService);
+        service = new UserAdminService(userRepository, refreshTokenService, auditService);
         admin = User.builder().id(1L).username("admin").email("a@x.com").role(Role.ADMIN).active(true).build();
         hr = User.builder().id(2L).username("hr").email("h@x.com").role(Role.HR_MANAGER).active(true).build();
         employee = User.builder().id(3L).username("emp").email("e@x.com").role(Role.EMPLOYEE).active(true).build();
@@ -54,6 +59,8 @@ class UserAdminServiceTest {
         assertThat(result.role()).isEqualTo("HR_MANAGER");
         verify(userRepository).save(employee);
         verify(refreshTokenService).revokeAllForUser(employee);
+        verify(auditService).record(eq(AuditAction.USER_ROLE_CHANGED), eq("USER"), eq("3"),
+                contains("EMPLOYEE -> HR_MANAGER"));
     }
 
     @Test
@@ -63,6 +70,7 @@ class UserAdminServiceTest {
         assertThatThrownBy(() -> service.changeRole("admin", 3L, Role.ADMIN))
                 .isInstanceOf(AccessDeniedException.class);
         verify(userRepository, never()).save(any());
+        verifyNoInteractions(auditService);
     }
 
     @Test
@@ -90,6 +98,8 @@ class UserAdminServiceTest {
 
         assertThat(result.active()).isFalse();
         verify(refreshTokenService).revokeAllForUser(hr);
+        verify(auditService).record(eq(AuditAction.USER_STATUS_CHANGED), eq("USER"), eq("2"),
+                contains("active=false"));
     }
 
     @Test

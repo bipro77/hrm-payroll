@@ -7,6 +7,7 @@ import com.hrm.payroll.entity.Payroll;
 import com.hrm.payroll.entity.Role;
 import com.hrm.payroll.entity.User;
 import com.hrm.payroll.enums.AttendanceStatus;
+import com.hrm.payroll.enums.AuditAction;
 import com.hrm.payroll.enums.PayrollStatus;
 import com.hrm.payroll.exception.BadRequestException;
 import com.hrm.payroll.exception.DuplicateResourceException;
@@ -16,6 +17,7 @@ import com.hrm.payroll.repository.EmployeeRepository;
 import com.hrm.payroll.repository.LeaveRepository;
 import com.hrm.payroll.repository.PayrollRepository;
 import com.hrm.payroll.repository.UserRepository;
+import com.hrm.payroll.service.AuditService;
 import com.hrm.payroll.service.PayrollService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -44,6 +46,7 @@ public class PayrollServiceImpl implements PayrollService {
     private final UserRepository       userRepository;
     private final AttendanceRepository attendanceRepository;
     private final LeaveRepository      leaveRepository;
+    private final AuditService         auditService;
 
     // ── Salary component rates ────────────────────────────────────────────────
     // Centralised as named constants — no magic numbers anywhere in the logic.
@@ -92,7 +95,12 @@ public class PayrollServiceImpl implements PayrollService {
         Payroll payroll = buildPayroll(employee, request.getMonth(), request.getYear(),
                 request.getRemarks(), generator);
 
-        return toFullResponse(payrollRepository.save(payroll));
+        Payroll saved = payrollRepository.save(payroll);
+        auditService.record(AuditAction.PAYROLL_GENERATED, "PAYROLL", String.valueOf(saved.getId()),
+                "employeeId=" + employee.getId()
+                        + " period=" + monthYearLabel(request.getMonth(), request.getYear()));
+
+        return toFullResponse(saved);
     }
 
     // =========================================================================
@@ -134,6 +142,11 @@ public class PayrollServiceImpl implements PayrollService {
                 monthYearLabel(request.getMonth(), request.getYear()),
                 generated.size(),
                 allEmployees.size() - generated.size());
+
+        auditService.record(AuditAction.PAYROLL_BULK_GENERATED, "PAYROLL", null,
+                "period=" + monthYearLabel(request.getMonth(), request.getYear())
+                        + " created=" + generated.size()
+                        + " skipped=" + (allEmployees.size() - generated.size()));
 
         return generated;
     }
@@ -252,7 +265,11 @@ public class PayrollServiceImpl implements PayrollService {
             payroll.setRemarks(request.getRemarks());
         }
 
-        return toFullResponse(payrollRepository.save(payroll));
+        Payroll saved = payrollRepository.save(payroll);
+        auditService.record(AuditAction.PAYROLL_STATUS_CHANGED, "PAYROLL", String.valueOf(saved.getId()),
+                current + " -> " + requested);
+
+        return toFullResponse(saved);
     }
 
     // =========================================================================
@@ -270,6 +287,9 @@ public class PayrollServiceImpl implements PayrollService {
                     + "Current status: " + payroll.getStatus());
         }
 
+        auditService.record(AuditAction.PAYROLL_DELETED, "PAYROLL", String.valueOf(payroll.getId()),
+                "employeeId=" + payroll.getEmployee().getId()
+                        + " period=" + monthYearLabel(payroll.getMonth(), payroll.getYear()));
         payrollRepository.delete(payroll);
     }
 

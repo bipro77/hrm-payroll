@@ -3,8 +3,10 @@ package com.hrm.payroll.service.impl;
 import com.hrm.payroll.dto.UserAdminResponse;
 import com.hrm.payroll.entity.Role;
 import com.hrm.payroll.entity.User;
+import com.hrm.payroll.enums.AuditAction;
 import com.hrm.payroll.exception.ResourceNotFoundException;
 import com.hrm.payroll.repository.UserRepository;
+import com.hrm.payroll.service.AuditService;
 import com.hrm.payroll.service.RefreshTokenService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,6 +30,7 @@ public class UserAdminService {
 
     private final UserRepository userRepository;
     private final RefreshTokenService refreshTokenService;
+    private final AuditService auditService;
 
     @Transactional
     public UserAdminResponse changeRole(String actorUsername, Long targetId, Role newRole) {
@@ -43,6 +46,8 @@ public class UserAdminService {
         target.setRole(newRole);
         userRepository.save(target);
         refreshTokenService.revokeAllForUser(target);
+        auditService.record(AuditAction.USER_ROLE_CHANGED, "USER", String.valueOf(target.getId()),
+                "user=" + target.getUsername() + " " + previous + " -> " + newRole);
 
         log.info("Role changed: user={} {} -> {} by {}",
                 target.getUsername(), previous, newRole, actor.getUsername());
@@ -60,6 +65,8 @@ public class UserAdminService {
         if (!active) {
             refreshTokenService.revokeAllForUser(target);
         }
+        auditService.record(AuditAction.USER_STATUS_CHANGED, "USER", String.valueOf(target.getId()),
+                "user=" + target.getUsername() + " active=" + active);
 
         log.info("User {} {} by {}", target.getUsername(),
                 active ? "activated" : "deactivated", actor.getUsername());

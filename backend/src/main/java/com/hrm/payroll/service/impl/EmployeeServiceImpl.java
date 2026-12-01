@@ -2,8 +2,10 @@ package com.hrm.payroll.service.impl;
 
 import com.hrm.payroll.dto.EmployeeDto;
 import com.hrm.payroll.entity.Employee;
+import com.hrm.payroll.enums.AuditAction;
 import com.hrm.payroll.exception.ResourceNotFoundException;
 import com.hrm.payroll.repository.EmployeeRepository;
+import com.hrm.payroll.service.AuditService;
 import com.hrm.payroll.service.EmployeeService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -17,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class EmployeeServiceImpl implements EmployeeService {
 
     private final EmployeeRepository employeeRepository;
+    private final AuditService auditService;
 
     // ==============================
     // ✅ CREATE
@@ -91,6 +94,7 @@ public class EmployeeServiceImpl implements EmployeeService {
             throw new ResourceNotFoundException("Employee", "id", id);
         }
 
+        auditService.record(AuditAction.EMPLOYEE_DELETED, "EMPLOYEE", String.valueOf(id), null);
         employeeRepository.deleteById(id);
     }
 
