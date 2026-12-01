@@ -40,6 +40,8 @@ services:
       - frontend-net
     environment:
       SPRING_PROFILES_ACTIVE: prod
+      # Check-in/out times and "today" use the JVM default zone. Set APP_TIMEZONE in .env to change it.
+      TZ: ${APP_TIMEZONE:-Asia/Dhaka}
 
       SPRING_DATASOURCE_URL: jdbc:postgresql://hrm-db:5432/${DB_NAME}
       SPRING_DATASOURCE_USERNAME: ${DB_USER}

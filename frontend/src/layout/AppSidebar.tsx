@@ -83,6 +83,7 @@ const AppSidebar = ({ visible, onVisibleChange }: AppSidebarProps) => {
 
         {/* ── My Account (all roles) ────────────────────────────── */}
         <CNavTitle>My Account</CNavTitle>
+        {!isManager && <SidebarLink to="/attendance">🕐 Attendance</SidebarLink>}
         <SidebarLink to="/my-leaves">🏖️ My Leaves</SidebarLink>
         <SidebarLink to="/my-payslips">🧾 My Payslips</SidebarLink>
         <SidebarLink to="/change-password">🔑 Change Password</SidebarLink>

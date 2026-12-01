@@ -80,9 +80,9 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
     @Query("""
             SELECT a FROM Attendance a
             WHERE a.employee.id = :employeeId
-              AND (:from IS NULL OR a.attendanceDate >= :from)
-              AND (:to   IS NULL OR a.attendanceDate <= :to)
-              AND (:status IS NULL OR a.status = :status)
+              AND (CAST(:from AS date) IS NULL OR a.attendanceDate >= :from)
+              AND (CAST(:to   AS date) IS NULL OR a.attendanceDate <= :to)
+              AND (CAST(:status AS string) IS NULL OR a.status = :status)
             """)
     Page<Attendance> findByEmployeeIdWithFilters(
             @Param("employeeId") Long employeeId,
