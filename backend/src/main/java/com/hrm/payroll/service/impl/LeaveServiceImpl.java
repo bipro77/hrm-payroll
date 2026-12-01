@@ -7,12 +7,16 @@ import com.hrm.payroll.entity.Employee;
 import com.hrm.payroll.entity.Leave;
 import com.hrm.payroll.entity.Role;
 import com.hrm.payroll.entity.User;
+import com.hrm.payroll.enums.AuditAction;
 import com.hrm.payroll.enums.LeaveStatus;
 import com.hrm.payroll.enums.LeaveType;
 import com.hrm.payroll.exception.BadRequestException;
 import com.hrm.payroll.exception.ResourceNotFoundException;
+import com.hrm.payroll.repository.EmployeeRepository;
 import com.hrm.payroll.repository.LeaveRepository;
 import com.hrm.payroll.repository.UserRepository;
+import com.hrm.payroll.service.AuditService;
+import com.hrm.payroll.service.LeaveDayCalculator;
 import com.hrm.payroll.service.LeaveService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -23,15 +27,17 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 
 @Service
 @RequiredArgsConstructor
 @Transactional
 public class LeaveServiceImpl implements LeaveService {
 
-    private final LeaveRepository leaveRepository;
-    private final UserRepository  userRepository;
+    private final LeaveRepository     leaveRepository;
+    private final UserRepository      userRepository;
+    private final EmployeeRepository  employeeRepository;
+    private final AuditService        auditService;
+    private final LeaveDayCalculator  dayCalculator;
 
     // ==============================
     // APPLY
@@ -45,6 +51,16 @@ public class LeaveServiceImpl implements LeaveService {
         if (request.getEndDate().isBefore(request.getStartDate())) {
             throw new BadRequestException("End date cannot be before start date");
         }
+
+        if (dayCalculator.workingDays(request.getStartDate(), request.getEndDate()) == 0) {
+            throw new BadRequestException(
+                    "The requested dates contain no working days (only weekends or holidays)");
+        }
+
+        // Serialise this employee's applications: the checks below read and then insert, so two
+        // simultaneous requests could otherwise both pass and overspend the balance.
+        employeeRepository.findByIdForUpdate(employee.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Employee", "id", employee.getId()));
 
         if (leaveRepository.existsOverlappingLeave(employee.getId(), request.getStartDate(), request.getEndDate())) {
             throw new BadRequestException(
@@ -109,18 +125,41 @@ public class LeaveServiceImpl implements LeaveService {
     @Override
     public LeaveResponse cancelLeave(Long leaveId, String username) {
         Leave leave = findLeave(leaveId);
-
         User user = findUser(username);
-        Employee employee = requireEmployee(user);
 
-        if (!leave.getEmployee().getId().equals(employee.getId())) {
+        Employee own = user.getEmployee();
+        boolean isOwner = own != null && own.getId().equals(leave.getEmployee().getId());
+
+        if (isOwner) {
+            // Employees can withdraw a pending request, or an approved one that has not started.
+            boolean pending = leave.getStatus() == LeaveStatus.PENDING;
+            boolean approvedNotStarted = leave.getStatus() == LeaveStatus.APPROVED
+                    && leave.getStartDate().isAfter(LocalDate.now());
+            if (!pending && !approvedNotStarted) {
+                throw new BadRequestException(
+                        "You can cancel a pending leave, or an approved leave that has not started yet."
+                                + " Current status: " + leave.getStatus());
+            }
+        } else if (user.getRole().isAtLeast(Role.HR_MANAGER)) {
+            // HR can cancel someone else's pending or approved leave, for example to correct a mistake.
+            if (leave.getStatus() != LeaveStatus.PENDING && leave.getStatus() != LeaveStatus.APPROVED) {
+                throw new BadRequestException(
+                        "Only a pending or approved leave can be cancelled. Current status: " + leave.getStatus());
+            }
+        } else {
             throw new AccessDeniedException("You can only cancel your own leave requests");
         }
 
-        requirePending(leave);
-
+        LeaveStatus previous = leave.getStatus();
         leave.setStatus(LeaveStatus.CANCELLED);
-        return toResponse(leaveRepository.save(leave));
+        Leave saved = leaveRepository.save(leave);
+
+        // The days go back to the balance on their own: only pending and approved leave is counted.
+        auditService.record(AuditAction.LEAVE_CANCELLED, "Leave", String.valueOf(saved.getId()),
+                "Cancelled " + previous + " " + saved.getLeaveType() + " leave "
+                        + saved.getStartDate() + " to " + saved.getEndDate()
+                        + " of employee " + saved.getEmployee().getId());
+        return toResponse(saved);
     }
 
     // ==============================
@@ -205,8 +244,9 @@ public class LeaveServiceImpl implements LeaveService {
     /**
      * Rejects a request that would take the employee over the yearly allowance for
      * that leave type. PENDING and APPROVED leaves both count, so a request cannot be
-     * stacked on top of one still waiting for review. Types with no allowance (UNPAID)
-     * are not capped. A request that spans two years is checked against each year.
+     * stacked on top of one still waiting for review. Only working days count: weekends and
+     * holidays do not use up balance. Types with no allowance (UNPAID) are not capped.
+     * A request that spans two years is checked against each year.
      */
     private void enforceYearlyBalance(Employee employee, LeaveRequest request) {
         LeaveType type = request.getLeaveType();
@@ -219,11 +259,13 @@ public class LeaveServiceImpl implements LeaveService {
             LocalDate firstDay = LocalDate.of(year, 1, 1);
             LocalDate lastDay = LocalDate.of(year, 12, 31);
 
-            long requested = daysWithin(request.getStartDate(), request.getEndDate(), firstDay, lastDay);
+            long requested = dayCalculator.workingDaysWithin(
+                    request.getStartDate(), request.getEndDate(), firstDay, lastDay);
             long used = leaveRepository
                     .findActiveLeavesOfTypeOverlapping(employee.getId(), type, firstDay, lastDay)
                     .stream()
-                    .mapToLong(l -> daysWithin(l.getStartDate(), l.getEndDate(), firstDay, lastDay))
+                    .mapToLong(l -> dayCalculator.workingDaysWithin(
+                            l.getStartDate(), l.getEndDate(), firstDay, lastDay))
                     .sum();
 
             if (used + requested > allowance) {
@@ -232,13 +274,6 @@ public class LeaveServiceImpl implements LeaveService {
                         type.getDisplayName(), year, used, allowance, requested));
             }
         }
-    }
-
-    /** Inclusive calendar days of [start, end] that fall inside [windowStart, windowEnd]. */
-    private long daysWithin(LocalDate start, LocalDate end, LocalDate windowStart, LocalDate windowEnd) {
-        LocalDate from = start.isAfter(windowStart) ? start : windowStart;
-        LocalDate to = end.isBefore(windowEnd) ? end : windowEnd;
-        return from.isAfter(to) ? 0 : ChronoUnit.DAYS.between(from, to) + 1;
     }
 
     private void requirePending(Leave leave) {

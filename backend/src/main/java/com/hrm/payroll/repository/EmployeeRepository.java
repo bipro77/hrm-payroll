@@ -1,9 +1,13 @@
 package com.hrm.payroll.repository;
 
 import com.hrm.payroll.entity.Employee;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
@@ -20,6 +24,17 @@ import java.util.Optional;
  * - Optimized with indexing (e.g., email, department, salary if indexed)
  */
 public interface EmployeeRepository extends JpaRepository<Employee, Long> {
+
+    /**
+     * Loads an employee and locks the row until the surrounding transaction ends.
+     *
+     * Used when a leave is applied for: the overlap and balance checks read data and then insert,
+     * so two requests at the same moment could both pass. Taking this lock first makes the second
+     * request wait, then see the first one's leave.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT e FROM Employee e WHERE e.id = :id")
+    Optional<Employee> findByIdForUpdate(@Param("id") Long id);
 
     /**
      * Find employee by email (unique field).

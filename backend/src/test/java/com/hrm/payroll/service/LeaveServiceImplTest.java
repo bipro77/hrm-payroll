@@ -1,5 +1,6 @@
 package com.hrm.payroll.service;
 
+import com.hrm.payroll.config.LeaveRules;
 import com.hrm.payroll.dto.LeaveRequest;
 import com.hrm.payroll.dto.LeaveResponse;
 import com.hrm.payroll.dto.LeaveReviewRequest;
@@ -7,15 +8,18 @@ import com.hrm.payroll.entity.Employee;
 import com.hrm.payroll.entity.Leave;
 import com.hrm.payroll.entity.Role;
 import com.hrm.payroll.entity.User;
+import com.hrm.payroll.enums.AuditAction;
 import com.hrm.payroll.enums.LeaveStatus;
 import com.hrm.payroll.enums.LeaveType;
 import com.hrm.payroll.exception.BadRequestException;
+import com.hrm.payroll.repository.EmployeeRepository;
 import com.hrm.payroll.repository.LeaveRepository;
 import com.hrm.payroll.repository.UserRepository;
 import com.hrm.payroll.service.impl.LeaveServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
@@ -23,11 +27,13 @@ import org.springframework.security.access.AccessDeniedException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -38,6 +44,8 @@ class LeaveServiceImplTest {
 
     @Mock private LeaveRepository leaveRepository;
     @Mock private UserRepository userRepository;
+    @Mock private EmployeeRepository employeeRepository;
+    @Mock private AuditService auditService;
 
     private LeaveServiceImpl service;
 
@@ -46,10 +54,18 @@ class LeaveServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        service = new LeaveServiceImpl(leaveRepository, userRepository);
+        // The balance tests below reason in plain calendar days, so they use a seven-day week.
+        // The working-calendar tests further down build their own service with real weekends.
+        service = serviceWith(new LeaveRules(Set.of(), Set.of()));
         employee = Employee.builder().id(10L).name("Emp One").email("e1@x.com").build();
         employeeUser = User.builder().id(1L).username("emp").email("e1@x.com")
                 .role(Role.EMPLOYEE).employee(employee).build();
+        lenient().when(employeeRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(employee));
+    }
+
+    private LeaveServiceImpl serviceWith(LeaveRules rules) {
+        return new LeaveServiceImpl(leaveRepository, userRepository, employeeRepository,
+                auditService, new LeaveDayCalculator(rules));
     }
 
     // ---------- yearly balance ----------
@@ -141,6 +157,177 @@ class LeaveServiceImplTest {
         verify(leaveRepository, never())
                 .findActiveLeavesOfTypeOverlapping(any(), any(), any(), any());
         verify(leaveRepository).save(any(Leave.class));
+    }
+
+    // ---------- working calendar (weekends and holidays) ----------
+
+    private static final LeaveRules SAT_SUN = new LeaveRules(
+            Set.of(java.time.DayOfWeek.SATURDAY, java.time.DayOfWeek.SUNDAY), Set.of());
+
+    /** 17 working days (Mon 2027-02-01 to Tue 2027-02-23) of the 18 allowed. */
+    private Leave seventeenWorkingDaysTaken() {
+        return existing(LeaveType.ANNUAL, "2027-02-01", "2027-02-23");
+    }
+
+    @Test
+    void weekendDaysInsideARequestDoNotUseBalance() {
+        stubApply(List.of(seventeenWorkingDaysTaken()));
+
+        // Sat 2027-03-06 to Mon 2027-03-08: three calendar days but one working day -> 18 of 18.
+        serviceWith(SAT_SUN).applyLeave("emp", request(LeaveType.ANNUAL, "2027-03-06", "2027-03-08"));
+
+        verify(leaveRepository).save(any(Leave.class));
+    }
+
+    @Test
+    void workingDaysStillCountTowardsTheLimitAcrossAWeekend() {
+        stubApply(List.of(seventeenWorkingDaysTaken()));
+
+        // Fri 2027-03-05 to Mon 2027-03-08: two working days -> 19 of 18.
+        assertThatThrownBy(() ->
+                serviceWith(SAT_SUN).applyLeave("emp", request(LeaveType.ANNUAL, "2027-03-05", "2027-03-08")))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("17 of 18 days already taken or pending, 2 requested");
+        verify(leaveRepository, never()).save(any());
+    }
+
+    @Test
+    void holidayInsideARequestDoesNotUseBalance() {
+        stubApply(List.of(seventeenWorkingDaysTaken()));
+        LeaveRules withHoliday = new LeaveRules(
+                Set.of(java.time.DayOfWeek.SATURDAY, java.time.DayOfWeek.SUNDAY),
+                Set.of(LocalDate.parse("2027-03-03")));
+
+        // Tue 2027-03-02 and Wed 2027-03-03 (a holiday): one working day -> 18 of 18.
+        serviceWith(withHoliday).applyLeave("emp", request(LeaveType.ANNUAL, "2027-03-02", "2027-03-03"));
+
+        verify(leaveRepository).save(any(Leave.class));
+    }
+
+    @Test
+    void requestMadeOnlyOfWeekendDaysIsRejected() {
+        when(userRepository.findByUsername("emp")).thenReturn(Optional.of(employeeUser));
+
+        // Sat 2027-03-06 and Sun 2027-03-07.
+        assertThatThrownBy(() ->
+                serviceWith(SAT_SUN).applyLeave("emp", request(LeaveType.UNPAID, "2027-03-06", "2027-03-07")))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("no working days");
+        verify(leaveRepository, never()).save(any());
+    }
+
+    // ---------- concurrency ----------
+
+    @Test
+    void employeeRowIsLockedBeforeTheChecksAndTheInsert() {
+        stubApply(List.of());
+
+        service.applyLeave("emp", request(LeaveType.ANNUAL, "2027-01-10", "2027-01-12"));
+
+        InOrder order = inOrder(employeeRepository, leaveRepository);
+        order.verify(employeeRepository).findByIdForUpdate(10L);
+        order.verify(leaveRepository).existsOverlappingLeave(eq(10L), any(), any());
+        order.verify(leaveRepository).save(any(Leave.class));
+    }
+
+    // ---------- cancelling ----------
+
+    private Leave leaveOf(Employee owner, LeaveStatus status, LocalDate start) {
+        return Leave.builder().id(5L).employee(owner).leaveType(LeaveType.ANNUAL)
+                .startDate(start).endDate(start.plusDays(1)).status(status).build();
+    }
+
+    private void stubCancel(Leave leave, User caller) {
+        when(leaveRepository.findById(5L)).thenReturn(Optional.of(leave));
+        when(userRepository.findByUsername(caller.getUsername())).thenReturn(Optional.of(caller));
+        lenient().when(leaveRepository.save(any(Leave.class))).thenAnswer(inv -> inv.getArgument(0));
+    }
+
+    @Test
+    void employeeCanCancelOwnPendingLeave() {
+        Leave leave = leaveOf(employee, LeaveStatus.PENDING, LocalDate.now().plusDays(10));
+        stubCancel(leave, employeeUser);
+
+        assertThat(service.cancelLeave(5L, "emp").getStatus()).isEqualTo(LeaveStatus.CANCELLED);
+        verify(auditService).record(eq(AuditAction.LEAVE_CANCELLED), eq("Leave"), eq("5"), any());
+    }
+
+    @Test
+    void employeeCanCancelOwnApprovedLeaveThatHasNotStarted() {
+        Leave leave = leaveOf(employee, LeaveStatus.APPROVED, LocalDate.now().plusDays(10));
+        stubCancel(leave, employeeUser);
+
+        assertThat(service.cancelLeave(5L, "emp").getStatus()).isEqualTo(LeaveStatus.CANCELLED);
+        verify(auditService).record(eq(AuditAction.LEAVE_CANCELLED), eq("Leave"), eq("5"), any());
+    }
+
+    @Test
+    void employeeCannotCancelOwnApprovedLeaveThatStartsToday() {
+        Leave leave = leaveOf(employee, LeaveStatus.APPROVED, LocalDate.now());
+        stubCancel(leave, employeeUser);
+
+        assertThatThrownBy(() -> service.cancelLeave(5L, "emp"))
+                .isInstanceOf(BadRequestException.class);
+        assertThat(leave.getStatus()).isEqualTo(LeaveStatus.APPROVED);
+        verify(leaveRepository, never()).save(any());
+        verify(auditService, never()).record(any(), any(), any(), any());
+    }
+
+    @Test
+    void employeeCannotCancelOwnRejectedLeave() {
+        Leave leave = leaveOf(employee, LeaveStatus.REJECTED, LocalDate.now().plusDays(10));
+        stubCancel(leave, employeeUser);
+
+        assertThatThrownBy(() -> service.cancelLeave(5L, "emp"))
+                .isInstanceOf(BadRequestException.class);
+        verify(leaveRepository, never()).save(any());
+    }
+
+    @Test
+    void employeeCannotCancelAnotherEmployeesLeave() {
+        Employee other = Employee.builder().id(11L).name("Emp Two").email("e2@x.com").build();
+        Leave leave = leaveOf(other, LeaveStatus.PENDING, LocalDate.now().plusDays(10));
+        stubCancel(leave, employeeUser);
+
+        assertThatThrownBy(() -> service.cancelLeave(5L, "emp"))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThat(leave.getStatus()).isEqualTo(LeaveStatus.PENDING);
+        verify(leaveRepository, never()).save(any());
+    }
+
+    @Test
+    void hrCanCancelAnotherEmployeesApprovedLeaveEvenOnceStarted() {
+        Employee hrEmployee = Employee.builder().id(99L).name("HR Person").email("hr@x.com").build();
+        Leave leave = leaveOf(employee, LeaveStatus.APPROVED, LocalDate.now().minusDays(1));
+        stubCancel(leave, User.builder().id(2L).username("hr").email("hr@x.com")
+                .role(Role.HR_MANAGER).employee(hrEmployee).build());
+
+        assertThat(service.cancelLeave(5L, "hr").getStatus()).isEqualTo(LeaveStatus.CANCELLED);
+        verify(auditService).record(eq(AuditAction.LEAVE_CANCELLED), eq("Leave"), eq("5"), any());
+    }
+
+    @Test
+    void hrCannotCancelAnotherEmployeesRejectedLeave() {
+        Leave leave = leaveOf(employee, LeaveStatus.REJECTED, LocalDate.now().plusDays(10));
+        stubCancel(leave, User.builder().id(2L).username("hr").email("hr@x.com")
+                .role(Role.HR_MANAGER).build());
+
+        assertThatThrownBy(() -> service.cancelLeave(5L, "hr"))
+                .isInstanceOf(BadRequestException.class);
+        verify(leaveRepository, never()).save(any());
+    }
+
+    @Test
+    void hrFollowsTheEmployeeRulesForTheirOwnLeave() {
+        Employee hrEmployee = Employee.builder().id(99L).name("HR Person").email("hr@x.com").build();
+        Leave leave = leaveOf(hrEmployee, LeaveStatus.APPROVED, LocalDate.now());
+        stubCancel(leave, User.builder().id(2L).username("hr").email("hr@x.com")
+                .role(Role.HR_MANAGER).employee(hrEmployee).build());
+
+        // Their own leave that has started cannot be cancelled by them: the HR power is for others.
+        assertThatThrownBy(() -> service.cancelLeave(5L, "hr"))
+                .isInstanceOf(BadRequestException.class);
+        verify(leaveRepository, never()).save(any());
     }
 
     // ---------- self review ----------

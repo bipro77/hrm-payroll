@@ -41,7 +41,7 @@ It is built as a modular monolith: one deployable backend, organised by feature 
 | Access control | Four ranked roles, URL rules in `SecurityConfig`, method rules via `@PreAuthorize`, rules for who can create which role |
 | Employees | Create, read, update, delete; paginated listing. Listing needs `HR_MANAGER`+; an `EMPLOYEE` can read only their own linked record |
 | Attendance | Check-in and check-out, personal and per-employee summaries, HR override, today's present count |
-| Leave | Apply, approve, reject, cancel; personal history; HR review queue |
+| Leave | Apply, approve, reject, cancel (including approved leave before it starts); balance counts working days only; personal history; HR review queue |
 | Payroll | Payslip generation for one employee or in bulk, own and team payslips, status updates, delete |
 | Errors | Global exception handler returning consistent JSON error bodies |
 
@@ -220,6 +220,10 @@ The backend loads an optional `.env` file from the project root through `spring.
 | `payroll.rates.provident-fund` | `0.12` | Employee contribution, fraction of basic salary |
 | `payroll.rates.income-tax` | `0.05` | Simplified flat rate, fraction of gross salary |
 | `payroll.rates.professional-tax-flat` | `200.00` | Flat monthly amount |
+| `leave.weekend-days` | `SATURDAY,SUNDAY` | Days that are not working days |
+| `leave.holidays` | empty | Public holidays, ISO dates such as `2026-12-16,2026-12-25` |
+
+The weekend and holidays form the working calendar. Leave balance counts only working days, unpaid leave deducts only working days, and the payroll per-day divisor is the number of working days in the month, so all three always agree. Set them with `LEAVE_WEEKEND_DAYS` and `LEAVE_HOLIDAYS`, or in `application.properties`. A change needs a restart and applies only to leave requested and payroll generated afterwards; leave that is already approved is never recounted. The application refuses to start if every day of the week is a weekend.
 
 Payroll rates can also be set with environment variables, for example `PAYROLL_RATES_PROVIDENT_FUND=0.10`. Rates must be between 0 and 1 (the flat tax must not be negative). The application refuses to start on an invalid value. A changed rate applies only to payroll generated afterwards, and stored payroll is never recalculated.
 
@@ -320,7 +324,7 @@ The trail is read-only through the API. There is no endpoint to change or delete
 | GET | `/{id}` | Authenticated | Request details |
 | PUT | `/{id}/approve` | HR_MANAGER+ | Approve |
 | PUT | `/{id}/reject` | HR_MANAGER+ | Reject |
-| PUT | `/{id}/cancel` | Owner | Cancel own request |
+| PUT | `/{id}/cancel` | Owner, or HR_MANAGER+ | The owner can cancel a pending request, or an approved one that has not started. HR_MANAGER+ can cancel anyone else's pending or approved leave. Every cancellation is audited and returns the days to the balance. |
 
 ### Payroll (`/api/payroll`)
 
@@ -371,10 +375,12 @@ Current tests:
 - `UserAdminServiceTest`: role and status rules, session revocation and auditing
 - `RefreshTokenServiceImplTest`: rotation, expiry, and family revocation on token reuse
 - `AuditServiceImplTest`: actor resolution, truncation, fail-closed state changes, and fail-safe security events
-- `LeaveServiceImplTest`, `LeaveRequestValidationTest`: leave balance, self-review and date rules
+- `LeaveServiceImplTest`, `LeaveRequestValidationTest`: leave balance, working-day counting, self-review, cancel rules and date rules
+- `LeaveDayCalculatorTest`, `LeaveRulesTest`: the working calendar and its configuration and validation
 - `GlobalExceptionHandlerTest`: client errors map to 400, 404, 405 and 415, not 500
 - `PayrollServiceImplTest`, `PayrollRatesTest`: salary calculation, configurable rates and their validation, and read auditing
 - `HrmPayrollApplicationTests`: boots the whole application against real PostgreSQL 16 and Redis containers, applies every Flyway migration and validates the schema
+- `LeaveConcurrencyIntegrationTest`: two simultaneous applications cannot overspend the yearly balance (needs real PostgreSQL row locking)
 - `QueryIntegrationTest`: repository queries on real PostgreSQL (attendance filters, audit search, token-family revocation)
 - `SecurityAuditIntegrationTest`: end-to-end security flows through the HTTP stack (audit access rules, failed-login auditing, token reuse, change-password, privileged-read auditing)
 
@@ -391,8 +397,9 @@ These are known gaps in the current code. They are listed here so that deployers
 1. **Baseline migration was hand-derived.** The schema lives in `backend/src/main/resources/db/migration` (Flyway, `V1__baseline_schema.sql`), written from the entity mappings. The integration tests now apply every migration to an empty PostgreSQL 16 and validate it against the entities, but they run only where Docker is available. Until CI runs them, run the tests before every deploy. Every later schema change needs a new `V<n>__` file.
 2. **The development compose file uses a default password.** `docker-compose.dev.yml` is for local use only. It publishes PostgreSQL and Redis on `127.0.0.1` only. Production compose does not publish them.
 3. **The audit trail has no retention or export policy.** Entries are kept forever and can be browsed or filtered, but not exported. Reads by ordinary employees of their own data are intentionally not logged.
-4. **Payroll rates are global.** One set of rates applies to every employee. Per-employee or per-grade rates, and a history of rate changes, are not supported.
-5. **No Swagger or OpenAPI document** yet.
+4. **The working calendar is global and static.** One weekend and one holiday list (from configuration, needing a restart) apply to everyone. Holidays per branch or employee, and a screen for HR to maintain holidays, are not supported. Half-day leave is not supported either.
+5. **Payroll rates are global.** One set of rates applies to every employee. Per-employee or per-grade rates, and a history of rate changes, are not supported.
+6. **No Swagger or OpenAPI document** yet.
 
 ---
 
