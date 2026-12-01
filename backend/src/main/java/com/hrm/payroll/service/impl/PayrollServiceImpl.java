@@ -19,6 +19,7 @@ import com.hrm.payroll.repository.LeaveRepository;
 import com.hrm.payroll.repository.PayrollRepository;
 import com.hrm.payroll.repository.UserRepository;
 import com.hrm.payroll.service.AuditService;
+import com.hrm.payroll.service.LeaveDayCalculator;
 import com.hrm.payroll.service.PayrollService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,7 +31,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
@@ -51,6 +51,10 @@ public class PayrollServiceImpl implements PayrollService {
 
     // Salary component rates come from configuration (payroll.rates.*), see PayrollRates.
     private final PayrollRates         rates;
+
+    // The working calendar (leave.*): the salary divisor and the unpaid-leave deduction must count
+    // days the same way, otherwise a weekend inside an unpaid leave would be over-deducted.
+    private final LeaveDayCalculator   dayCalculator;
 
     // ── Scale for intermediate BigDecimal operations ──────────────────────────
     private static final int SCALE = 2;
@@ -390,24 +394,12 @@ public class PayrollServiceImpl implements PayrollService {
     // =========================================================================
 
     /**
-     * Counts Mon–Fri days in the given month.
-     * These are the standard billable working days used as the per-day salary divisor.
+     * Counts the working days in the given month (weekends and holidays excluded, per leave.*).
+     * These are the billable working days used as the per-day salary divisor.
      */
     private int countBusinessDays(int month, int year) {
-        YearMonth ym   = YearMonth.of(year, month);
-        LocalDate first = ym.atDay(1);
-        LocalDate last  = ym.atEndOfMonth();
-
-        int count = 0;
-        LocalDate current = first;
-        while (!current.isAfter(last)) {
-            DayOfWeek dow = current.getDayOfWeek();
-            if (dow != DayOfWeek.SATURDAY && dow != DayOfWeek.SUNDAY) {
-                count++;
-            }
-            current = current.plusDays(1);
-        }
-        return count;
+        YearMonth ym = YearMonth.of(year, month);
+        return (int) dayCalculator.workingDays(ym.atDay(1), ym.atEndOfMonth());
     }
 
     /**
@@ -455,15 +447,13 @@ public class PayrollServiceImpl implements PayrollService {
         List<Leave> unpaidLeaves = leaveRepository
                 .findApprovedUnpaidLeavesOverlappingMonth(employeeId, firstDay, lastDay);
 
+        // Only working days are deducted: the per-day salary is basic / working days, so a weekend
+        // or holiday inside the leave must not cost a day's pay. Clamped to the month so leaves
+        // that cross a month boundary are split correctly.
         long totalDays = 0;
         for (Leave leave : unpaidLeaves) {
-            // Clamp to the month boundary to handle cross-month leaves
-            LocalDate effectiveStart = leave.getStartDate().isBefore(firstDay)
-                    ? firstDay : leave.getStartDate();
-            LocalDate effectiveEnd   = leave.getEndDate().isAfter(lastDay)
-                    ? lastDay : leave.getEndDate();
-
-            totalDays += effectiveStart.datesUntil(effectiveEnd.plusDays(1)).count();
+            totalDays += dayCalculator.workingDaysWithin(
+                    leave.getStartDate(), leave.getEndDate(), firstDay, lastDay);
         }
 
         return BigDecimal.valueOf(totalDays).setScale(1, RoundingMode.HALF_UP);

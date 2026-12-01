@@ -1,6 +1,7 @@
 package com.hrm.payroll.support;
 
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -21,9 +22,14 @@ import java.util.Base64;
  * Tests are hermetic: the test profile loads neither the dev nor the prod settings, and each
  * subclass sets {@code spring.config.import} so the developer's real {@code .env} is never read.
  * All credentials below are throwaway test values for an ephemeral container.
+ *
+ * Each test class gets its own containers, so the Spring context is closed after every class
+ * ({@code @DirtiesContext}). Otherwise two classes with the same configuration would share one
+ * cached context that still points at the first class's containers, which are already stopped.
  */
 @ActiveProfiles("test")
 @Testcontainers(disabledWithoutDocker = true)
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 public abstract class PostgresTestBase {
 
     /** Points Spring's optional .env import at a file that does not exist. */

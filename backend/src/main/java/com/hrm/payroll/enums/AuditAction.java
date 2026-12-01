@@ -28,6 +28,9 @@ public enum AuditAction {
     PAYROLL_STATUS_CHANGED,
     PAYROLL_DELETED,
 
+    // ── Leave ────────────────────────────────────────────────────────────────
+    LEAVE_CANCELLED,
+
     // ── Sensitive reads (privileged users reading other people's data) ───────
     // One entry per request, never one per row. A person reading their own record is not logged.
     PAYROLL_VIEWED,

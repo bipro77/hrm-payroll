@@ -1,5 +1,6 @@
 package com.hrm.payroll.service;
 
+import com.hrm.payroll.config.LeaveRules;
 import com.hrm.payroll.config.PayrollRates;
 import com.hrm.payroll.dto.PayrollRequest;
 import com.hrm.payroll.dto.PayrollResponse;
@@ -22,9 +23,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -48,6 +51,9 @@ class PayrollServiceImplTest {
     private static final PayrollRates DEFAULT_RATES = new PayrollRates(
             new BigDecimal("0.40"), new BigDecimal("0.10"), new BigDecimal("0.05"),
             new BigDecimal("0.12"), new BigDecimal("0.05"), new BigDecimal("200.00"));
+
+    private static final LeaveRules SAT_SUN = new LeaveRules(
+            Set.of(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY), Set.of());
 
     private final PayrollRepository payrollRepository = mock(PayrollRepository.class);
     private final EmployeeRepository employeeRepository = mock(EmployeeRepository.class);
@@ -73,7 +79,8 @@ class PayrollServiceImplTest {
 
     private PayrollServiceImpl serviceWith(PayrollRates rates) {
         return new PayrollServiceImpl(payrollRepository, employeeRepository, userRepository,
-                attendanceRepository, leaveRepository, auditService, rates);
+                attendanceRepository, leaveRepository, auditService, rates,
+                new LeaveDayCalculator(SAT_SUN));
     }
 
     private PayrollRequest october() {
@@ -130,6 +137,44 @@ class PayrollServiceImplTest {
         assertThat(result.getUnpaidLeaveDeduction()).isEqualByComparingTo("4545.46");
         assertThat(result.getTotalDeductions()).isEqualByComparingTo("14620.46");
         assertThat(result.getNetSalary()).isEqualByComparingTo("62879.54");
+    }
+
+    @Test
+    void weekendInsideUnpaidLeaveIsNotDeducted() {
+        // Fri 9 Oct to Mon 12 Oct 2026: four calendar days, two working days.
+        Leave unpaid = Leave.builder()
+                .startDate(LocalDate.of(2026, 10, 9)).endDate(LocalDate.of(2026, 10, 12)).build();
+        when(leaveRepository.findApprovedUnpaidLeavesOverlappingMonth(
+                eq(7L), any(LocalDate.class), any(LocalDate.class))).thenReturn(List.of(unpaid));
+
+        PayrollResponse result = serviceWith(DEFAULT_RATES).generatePayroll(october(), "hr");
+
+        assertThat(result.getUnpaidLeaveDeduction()).isEqualByComparingTo("4545.46");
+    }
+
+    @Test
+    void unpaidLeaveCrossingTheMonthEndOnlyCountsWorkingDaysInsideTheMonth() {
+        // Thu 29 Oct to Mon 2 Nov 2026: inside October only Thu 29 and Fri 30 are working days.
+        Leave unpaid = Leave.builder()
+                .startDate(LocalDate.of(2026, 10, 29)).endDate(LocalDate.of(2026, 11, 2)).build();
+        when(leaveRepository.findApprovedUnpaidLeavesOverlappingMonth(
+                eq(7L), any(LocalDate.class), any(LocalDate.class))).thenReturn(List.of(unpaid));
+
+        PayrollResponse result = serviceWith(DEFAULT_RATES).generatePayroll(october(), "hr");
+
+        assertThat(result.getUnpaidLeaveDeduction()).isEqualByComparingTo("4545.46");
+    }
+
+    @Test
+    void holidaysAreLeftOutOfTheWorkingDayDivisor() {
+        LeaveRules withHoliday = new LeaveRules(
+                Set.of(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY), Set.of(LocalDate.of(2026, 10, 1)));
+        PayrollServiceImpl service = new PayrollServiceImpl(payrollRepository, employeeRepository,
+                userRepository, attendanceRepository, leaveRepository, auditService, DEFAULT_RATES,
+                new LeaveDayCalculator(withHoliday));
+
+        // Thu 1 Oct 2026 is a holiday, so October has 21 working days instead of 22.
+        assertThat(service.generatePayroll(october(), "hr").getWorkingDays()).isEqualTo(21);
     }
 
     @Test
