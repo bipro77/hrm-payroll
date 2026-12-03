@@ -5,6 +5,10 @@ import com.hrm.payroll.entity.Role;
 import com.hrm.payroll.entity.User;
 import com.hrm.payroll.enums.AuditAction;
 import com.hrm.payroll.exception.ResourceNotFoundException;
+import com.hrm.payroll.entity.Employee;
+import com.hrm.payroll.exception.BadRequestException;
+import com.hrm.payroll.exception.DuplicateResourceException;
+import com.hrm.payroll.repository.EmployeeRepository;
 import com.hrm.payroll.repository.UserRepository;
 import com.hrm.payroll.service.AuditService;
 import com.hrm.payroll.service.RefreshTokenService;
@@ -29,6 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserAdminService {
 
     private final UserRepository userRepository;
+    private final EmployeeRepository employeeRepository;
     private final RefreshTokenService refreshTokenService;
     private final AuditService auditService;
 
@@ -70,6 +75,32 @@ public class UserAdminService {
 
         log.info("User {} {} by {}", target.getUsername(),
                 active ? "activated" : "deactivated", actor.getUsername());
+        return toResponse(target);
+    }
+
+    /**
+     * Links an existing account to an existing employee record, for accounts created before
+     * onboarding existed. The same hierarchy rule applies as for role changes.
+     */
+    @Transactional
+    public UserAdminResponse linkEmployee(String actorUsername, Long targetId, Long employeeId) {
+        User actor = loadActor(actorUsername);
+        User target = loadTarget(targetId);
+        assertCanManage(actor, target);
+
+        if (target.getEmployee() != null) {
+            throw new BadRequestException("This account is already linked to an employee");
+        }
+        Employee employee = employeeRepository.findById(employeeId)
+                .orElseThrow(() -> new ResourceNotFoundException("Employee", "id", employeeId));
+        if (userRepository.existsByEmployee_Id(employeeId)) {
+            throw new DuplicateResourceException("This employee is already linked to another account");
+        }
+
+        target.setEmployee(employee);
+        userRepository.save(target);
+        auditService.record(AuditAction.USER_LINKED_TO_EMPLOYEE, "USER", String.valueOf(target.getId()),
+                "user=" + target.getUsername() + " employee=" + employee.getId());
         return toResponse(target);
     }
 

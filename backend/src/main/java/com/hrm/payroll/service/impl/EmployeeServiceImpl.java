@@ -2,6 +2,8 @@ package com.hrm.payroll.service.impl;
 
 import com.hrm.payroll.dto.EmployeeDto;
 import com.hrm.payroll.entity.Employee;
+import com.hrm.payroll.entity.User;
+import com.hrm.payroll.repository.UserRepository;
 import com.hrm.payroll.enums.AuditAction;
 import com.hrm.payroll.exception.ResourceNotFoundException;
 import com.hrm.payroll.repository.EmployeeRepository;
@@ -13,12 +15,17 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
 @Service
 @RequiredArgsConstructor
 @Transactional
 public class EmployeeServiceImpl implements EmployeeService {
 
     private final EmployeeRepository employeeRepository;
+    private final UserRepository userRepository;
     private final AuditService auditService;
 
     // ==============================
@@ -49,8 +56,21 @@ public class EmployeeServiceImpl implements EmployeeService {
     @Transactional(readOnly = true)
     public Page<EmployeeDto> getAllEmployees(Pageable pageable) {
 
-        return employeeRepository.findAll(pageable)
-                .map(this::mapToDto);
+        Page<Employee> page = employeeRepository.findAll(pageable);
+
+        // One query for the whole page, not one per employee.
+        Map<Long, User> accounts = userRepository
+                .findByEmployee_IdIn(page.getContent().stream().map(Employee::getId).toList())
+                .stream()
+                .collect(Collectors.toMap(u -> u.getEmployee().getId(), Function.identity()));
+
+        return page.map(e -> {
+            EmployeeDto dto = mapToDto(e);
+            User account = accounts.get(e.getId());
+            dto.setHasAccount(account != null);
+            dto.setInvitationPending(account != null && !account.isPasswordSet());
+            return dto;
+        });
     }
 
     // ==============================

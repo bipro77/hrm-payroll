@@ -71,6 +71,12 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     boolean existsByEmail(String email);
 
+    Optional<User> findByEmployee_Id(Long employeeId);
+
+    boolean existsByEmployee_Id(Long employeeId);
+
+    java.util.List<User> findByEmployee_IdIn(java.util.Collection<Long> employeeIds);
+
     /**
      * Finds a user by username or email in one call, handling the email
      * normalisation (trim + lowercase) internally.

@@ -9,4 +9,14 @@ public interface EmailService {
      * @param rawToken the opaque UUID token to embed in the reset link
      */
     void sendPasswordResetEmail(String toEmail, String rawToken);
+
+    /**
+     * Send a new employee the link to choose their first password.
+     *
+     * @param toEmail       the recipient's email address (also their username)
+     * @param employeeName  used in the greeting
+     * @param rawToken      the opaque UUID token to embed in the link
+     * @param validForHours how long the link works, shown in the message
+     */
+    void sendAccountInvitationEmail(String toEmail, String employeeName, String rawToken, long validForHours);
 }

@@ -18,8 +18,11 @@ public enum AuditAction {
     USER_REGISTERED,
     USER_ROLE_CHANGED,
     USER_STATUS_CHANGED,
+    USER_LINKED_TO_EMPLOYEE,
+    INVITATION_SENT,
 
     // ── Employees ────────────────────────────────────────────────────────────
+    EMPLOYEE_CREATED,
     EMPLOYEE_DELETED,
 
     // ── Payroll ──────────────────────────────────────────────────────────────

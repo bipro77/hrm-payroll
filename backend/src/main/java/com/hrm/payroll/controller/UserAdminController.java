@@ -1,5 +1,6 @@
 package com.hrm.payroll.controller;
 
+import com.hrm.payroll.dto.LinkEmployeeRequest;
 import com.hrm.payroll.dto.UpdateUserRoleRequest;
 import com.hrm.payroll.dto.UpdateUserStatusRequest;
 import com.hrm.payroll.dto.UserAdminResponse;
@@ -40,5 +41,15 @@ public class UserAdminController {
             Authentication authentication) {
         return ResponseEntity.ok(
                 userAdminService.setActive(authentication.getName(), id, request.getActive()));
+    }
+
+    /** Links an existing account to an existing employee record. */
+    @PatchMapping("/{id}/employee")
+    public ResponseEntity<UserAdminResponse> linkEmployee(
+            @PathVariable Long id,
+            @Valid @RequestBody LinkEmployeeRequest request,
+            Authentication authentication) {
+        return ResponseEntity.ok(
+                userAdminService.linkEmployee(authentication.getName(), id, request.getEmployeeId()));
     }
 }

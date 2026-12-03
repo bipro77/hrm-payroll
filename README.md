@@ -39,7 +39,7 @@ It is built as a modular monolith: one deployable backend, organised by feature 
 | Authentication | JWT access tokens (15 min), refresh-token rotation (7 days) in HttpOnly cookies, logout through a Redis token blacklist |
 | Account security | Login rate limiting with temporary lockout, BCrypt password hashing, change password (revokes all refresh tokens), forgot/reset password by email |
 | Access control | Four ranked roles, URL rules in `SecurityConfig`, method rules via `@PreAuthorize`, rules for who can create which role |
-| Employees | Create, read, update, delete; paginated listing. Listing needs `HR_MANAGER`+; an `EMPLOYEE` can read only their own linked record |
+| Employees | Create, read, update, delete; paginated listing. HR adds an employee and, optionally, their login in one step; the employee gets an email to choose a password. Listing needs `HR_MANAGER`+; an `EMPLOYEE` can read only their own linked record |
 | Attendance | Check-in and check-out, personal and per-employee summaries, HR override, today's present count |
 | Leave | Apply, approve, reject, cancel (including approved leave before it starts); balance counts working days only; personal history; HR review queue |
 | Payroll | Payslip generation for one employee or in bulk, own and team payslips, status updates, delete |
@@ -212,6 +212,7 @@ The backend loads an optional `.env` file from the project root through `spring.
 | `auth.rate-limit.max-attempts` | `5` | Failed logins allowed per window |
 | `auth.rate-limit.window-ms` | `60000` | Rate-limit window |
 | `auth.rate-limit.lockout-ms` | `900000` (15 min) | Lockout duration after the limit is reached |
+| `auth.invitation.expiration-ms` | `172800000` (48 h) | How long the "choose your password" link in an account invitation works |
 | `auth.trusted-proxy-ips` | empty | Reverse-proxy IPs allowed to set `X-Forwarded-For`. Set this in production. |
 | `spring.jpa.hibernate.ddl-auto` | `update` (dev), `validate` (prod) | Production never changes the schema automatically. Flyway applies migrations from `db/migration`. |
 | `payroll.rates.house-rent-allowance` | `0.40` | Fraction of basic salary |
@@ -279,6 +280,8 @@ Access labels show the minimum role. Some endpoints also apply extra checks in t
 | PATCH | `/{id}/role` | ADMIN+ | Change a user's role. The caller must outrank the target and can only assign a lower role than their own. |
 | PATCH | `/{id}/status` | ADMIN+ | Activate or deactivate a user. Deactivation revokes refresh tokens. |
 
+| PATCH | `/{id}/employee` | ADMIN+ | Link an existing account to an existing employee record (`{"employeeId": 7}`). For accounts created before onboarding existed. Both must be unlinked, and the caller must outrank the account. |
+
 Nobody can change their own role or status. Role and status changes apply on the next request.
 
 ### Audit trail (`/api/admin/audit-logs`)
@@ -295,7 +298,9 @@ The trail is read-only through the API. There is no endpoint to change or delete
 |---|---|---|---|
 | GET | `/` | HR_MANAGER+ | Paginated list |
 | GET | `/{id}` | HR_MANAGER+, or the employee's own record | Get one employee |
-| POST | `/` | HR_MANAGER+ | Create an employee |
+| POST | `/` | HR_MANAGER+ | Create an employee only (no login account) |
+| POST | `/onboard` | HR_MANAGER+ | Create an employee and, with `createAccount: true`, a login account. The username is the employee's email. The account has no usable password until the employee follows the emailed link. The role defaults to `EMPLOYEE` and must be below the caller's. If the email cannot be sent the employee and account are kept and the response has `invitationSent: false`. |
+| POST | `/{id}/invitation` | HR_MANAGER+ | Send a new invitation link (the old one stops working). Only for accounts whose password is not set yet. |
 | PUT | `/{id}` | HR_MANAGER+ | Update an employee |
 | DELETE | `/{id}` | ADMIN+ | Delete an employee |
 
@@ -379,6 +384,7 @@ Current tests:
 - `LeaveDayCalculatorTest`, `LeaveRulesTest`: the working calendar and its configuration and validation
 - `GlobalExceptionHandlerTest`: client errors map to 400, 404, 405 and 415, not 500
 - `PayrollServiceImplTest`, `PayrollRatesTest`: salary calculation, configurable rates and their validation, and read auditing
+- `EmployeeOnboardingServiceImplTest`, `EmployeeOnboardingIntegrationTest`: account creation, invitation expiry, mail failure, role limits, and the whole journey over HTTP (HR adds an employee, the employee sets a password from the link, logs in and uses a self-service endpoint)
 - `HrmPayrollApplicationTests`: boots the whole application against real PostgreSQL 16 and Redis containers, applies every Flyway migration and validates the schema
 - `LeaveConcurrencyIntegrationTest`: two simultaneous applications cannot overspend the yearly balance (needs real PostgreSQL row locking)
 - `QueryIntegrationTest`: repository queries on real PostgreSQL (attendance filters, audit search, token-family revocation)
@@ -400,6 +406,7 @@ These are known gaps in the current code. They are listed here so that deployers
 4. **The working calendar is global and static.** One weekend and one holiday list (from configuration, needing a restart) apply to everyone. Holidays per branch or employee, and a screen for HR to maintain holidays, are not supported. Half-day leave is not supported either.
 5. **Payroll rates are global.** One set of rates applies to every employee. Per-employee or per-grade rates, and a history of rate changes, are not supported.
 6. **No Swagger or OpenAPI document** yet.
+7. **Invitations need working SMTP.** Without it the employee and account are still created, but HR must fix the mail settings and press the resend button. The login name is the email address at creation time, and there is no endpoint to change a user's email yet.
 
 ---
 

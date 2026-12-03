@@ -3,6 +3,9 @@ package com.hrm.payroll.controller;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 import com.hrm.payroll.dto.EmployeeDto;
+import com.hrm.payroll.dto.OnboardEmployeeRequest;
+import com.hrm.payroll.dto.OnboardEmployeeResponse;
+import com.hrm.payroll.service.EmployeeOnboardingService;
 import com.hrm.payroll.dto.PagedResponse;
 import com.hrm.payroll.entity.Role;
 import com.hrm.payroll.enums.AuditAction;
@@ -43,6 +46,7 @@ public class EmployeeController {
             .collect(Collectors.toUnmodifiableSet());
 
     private final EmployeeService employeeService;
+    private final EmployeeOnboardingService onboardingService;
     private final AuditService auditService;
 
     /** HR manager or above. An EMPLOYEE reading their own record is not audited. */
@@ -62,6 +66,26 @@ public class EmployeeController {
             @Valid @RequestBody EmployeeDto employeeDto) {
 
         return ResponseEntity.status(HttpStatus.CREATED).body(employeeService.createEmployee(employeeDto));
+    }
+
+    /**
+     * Creates an employee and, optionally, their login account in one step.
+     * The username is the employee's email; an invitation email lets them choose a password.
+     *
+     * Access: HR_MANAGER and above (a role above the caller's own cannot be assigned).
+     */
+    @PostMapping("/onboard")
+    public ResponseEntity<OnboardEmployeeResponse> onboardEmployee(
+            @Valid @RequestBody OnboardEmployeeRequest request) {
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(onboardingService.onboard(request));
+    }
+
+    /** Sends a new invitation link to an employee who has not chosen a password yet. */
+    @PostMapping("/{id}/invitation")
+    public ResponseEntity<Void> resendInvitation(@PathVariable Long id) {
+        onboardingService.resendInvitation(id);
+        return ResponseEntity.noContent().build();
     }
 
     /**

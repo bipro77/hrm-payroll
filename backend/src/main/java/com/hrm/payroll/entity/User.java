@@ -43,7 +43,7 @@ public class User {
      * Unique identifier for authentication.
      * Indexed for fast lookup during login.
      */
-    @Column(nullable = false, unique = true, length = 50)
+    @Column(nullable = false, unique = true, length = 120)
     private String username;
 
     /**
@@ -53,6 +53,14 @@ public class User {
     @JsonIgnore
     @Column(nullable = false)
     private String password;
+
+    /**
+     * False while an account created by HR is waiting for its owner to choose a password
+     * through the invitation link. Until then the stored hash is random and cannot be used.
+     */
+    @Builder.Default
+    @Column(name = "password_set", nullable = false)
+    private boolean passwordSet = true;
 
     @Column(nullable = false, unique = true, length = 120)
     private String email;

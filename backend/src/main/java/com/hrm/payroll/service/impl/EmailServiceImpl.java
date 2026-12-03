@@ -52,4 +52,36 @@ public class EmailServiceImpl implements EmailService {
             throw new RuntimeException("Failed to send password reset email", ex);
         }
     }
+
+    @Override
+    public void sendAccountInvitationEmail(String toEmail, String employeeName, String rawToken, long validForHours) {
+        String link = frontendUrl + "/reset-password?invited=1&token=" + rawToken;
+
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setTo(toEmail);
+        message.setFrom(fromAddress);
+        message.setSubject("Your HRM Payroll account is ready");
+        message.setText("""
+                Hello %s,
+
+                An account has been created for you on HRM Payroll.
+                Your username is your email address: %s
+
+                Click the link below to choose your password (valid for %d hours):
+
+                %s
+
+                If you were not expecting this, you can ignore this email.
+
+                — HRM Payroll Team
+                """.formatted(employeeName, toEmail, validForHours, link));
+
+        try {
+            mailSender.send(message);
+            log.info("Account invitation email sent to: {}", toEmail);
+        } catch (Exception ex) {
+            log.error("Failed to send account invitation email to {}: {}", toEmail, ex.getMessage());
+            throw new RuntimeException("Failed to send account invitation email", ex);
+        }
+    }
 }

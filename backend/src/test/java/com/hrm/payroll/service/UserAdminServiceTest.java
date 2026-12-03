@@ -1,7 +1,11 @@
 package com.hrm.payroll.service;
 
 import com.hrm.payroll.dto.UserAdminResponse;
+import com.hrm.payroll.entity.Employee;
 import com.hrm.payroll.entity.Role;
+import com.hrm.payroll.exception.BadRequestException;
+import com.hrm.payroll.exception.DuplicateResourceException;
+import com.hrm.payroll.repository.EmployeeRepository;
 import com.hrm.payroll.entity.User;
 import com.hrm.payroll.enums.AuditAction;
 import com.hrm.payroll.exception.ResourceNotFoundException;
@@ -31,6 +35,7 @@ import static org.mockito.Mockito.when;
 class UserAdminServiceTest {
 
     @Mock private UserRepository userRepository;
+    @Mock private EmployeeRepository employeeRepository;
     @Mock private RefreshTokenService refreshTokenService;
     @Mock private AuditService auditService;
 
@@ -42,7 +47,7 @@ class UserAdminServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new UserAdminService(userRepository, refreshTokenService, auditService);
+        service = new UserAdminService(userRepository, employeeRepository, refreshTokenService, auditService);
         admin = User.builder().id(1L).username("admin").email("a@x.com").role(Role.ADMIN).active(true).build();
         hr = User.builder().id(2L).username("hr").email("h@x.com").role(Role.HR_MANAGER).active(true).build();
         employee = User.builder().id(3L).username("emp").email("e@x.com").role(Role.EMPLOYEE).active(true).build();
@@ -119,5 +124,62 @@ class UserAdminServiceTest {
 
         assertThatThrownBy(() -> service.setActive("admin", 99L, false))
                 .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    // ── linking an account to an employee ────────────────────────────────────
+
+    @Test
+    void adminCanLinkAnAccountToAnEmployee() {
+        Employee record = Employee.builder().id(7L).name("Emp").email("e@x.com").build();
+        when(userRepository.findById(3L)).thenReturn(Optional.of(employee));
+        when(employeeRepository.findById(7L)).thenReturn(Optional.of(record));
+        when(userRepository.existsByEmployee_Id(7L)).thenReturn(false);
+
+        service.linkEmployee("admin", 3L, 7L);
+
+        assertThat(employee.getEmployee()).isSameAs(record);
+        verify(userRepository).save(employee);
+        verify(auditService).record(eq(AuditAction.USER_LINKED_TO_EMPLOYEE), eq("USER"), eq("3"),
+                contains("employee=7"));
+    }
+
+    @Test
+    void linkIsRefusedWhenTheAccountAlreadyHasAnEmployee() {
+        employee.setEmployee(Employee.builder().id(1L).build());
+        when(userRepository.findById(3L)).thenReturn(Optional.of(employee));
+
+        assertThatThrownBy(() -> service.linkEmployee("admin", 3L, 7L))
+                .isInstanceOf(BadRequestException.class);
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void linkIsRefusedWhenTheEmployeeBelongsToAnotherAccount() {
+        when(userRepository.findById(3L)).thenReturn(Optional.of(employee));
+        when(employeeRepository.findById(7L)).thenReturn(Optional.of(Employee.builder().id(7L).build()));
+        when(userRepository.existsByEmployee_Id(7L)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.linkEmployee("admin", 3L, 7L))
+                .isInstanceOf(DuplicateResourceException.class);
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void linkForAnUnknownEmployeeIsNotFound() {
+        when(userRepository.findById(3L)).thenReturn(Optional.of(employee));
+        when(employeeRepository.findById(7L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.linkEmployee("admin", 3L, 7L))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void anAdminCannotLinkAnAccountOfEqualOrHigherRole() {
+        User otherAdmin = User.builder().id(4L).username("admin2").email("b@x.com").role(Role.ADMIN).build();
+        when(userRepository.findById(4L)).thenReturn(Optional.of(otherAdmin));
+
+        assertThatThrownBy(() -> service.linkEmployee("admin", 4L, 7L))
+                .isInstanceOf(AccessDeniedException.class);
+        verify(userRepository, never()).save(any());
     }
 }
