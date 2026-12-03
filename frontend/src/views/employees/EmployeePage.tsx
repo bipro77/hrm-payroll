@@ -24,6 +24,7 @@ import {
   CModalHeader,
   CModalTitle,
   CSpinner,
+  CTooltip,
 } from "@coreui/react";
 import { CIcon } from "@coreui/icons-react";
 import { cilPencil, cilTrash, cilEnvelopeClosed } from "@coreui/icons";
@@ -311,39 +312,64 @@ export default function EmployeePage() {
                           <CBadge color="success">Active</CBadge>
                         )}
                       </CTableDataCell>
-                      <CTableDataCell>
-                        <CButton
-                          size="sm"
-                          color="info"
-                          className="me-2"
-                          onClick={() => openEditModal(emp)}
-                        >
-                          <CIcon icon={cilPencil} />
-                        </CButton>
-                        {emp.invitationPending && (
-                          <CButton
-                            size="sm"
-                            color="warning"
-                            className="me-2"
-                            title="Send invitation again"
-                            disabled={resendingId === emp.id}
-                            onClick={() => handleResend(emp)}
-                          >
-                            {resendingId === emp.id ? "Sending..." : (
-                              <CIcon icon={cilEnvelopeClosed} />
-                            )}
-                          </CButton>
-                        )}
-                        <CButton
-                          size="sm"
-                          color="danger"
-                          disabled={deletingId === emp.id}
-                          onClick={() => handleDelete(emp)}
-                        >
-                          {deletingId === emp.id ? "Deleting..." : (
-                            <CIcon icon={cilTrash} />
+                      <CTableDataCell className="text-nowrap">
+                        <div className="d-flex gap-1">
+                          <CTooltip content="Edit">
+                            <CButton
+                              size="sm"
+                              color="primary"
+                              variant="ghost"
+                              aria-label="Edit employee"
+                              onClick={() => openEditModal(emp)}
+                            >
+                              <CIcon icon={cilPencil} />
+                            </CButton>
+                          </CTooltip>
+
+                          {/* Create account button goes here (shown only when !emp.hasAccount):
+                              <CTooltip content="Create login account">
+                                <CButton size="sm" color="success" variant="ghost"
+                                  aria-label="Create login account" onClick={...}>
+                                  <CIcon icon={cilUserPlus} />
+                                </CButton>
+                              </CTooltip> */}
+
+                          {emp.invitationPending && (
+                            <CTooltip content="Send invitation again">
+                              <CButton
+                                size="sm"
+                                color="warning"
+                                variant="ghost"
+                                aria-label="Send invitation again"
+                                disabled={resendingId === emp.id}
+                                onClick={() => handleResend(emp)}
+                              >
+                                {resendingId === emp.id ? (
+                                  <CSpinner size="sm" />
+                                ) : (
+                                  <CIcon icon={cilEnvelopeClosed} />
+                                )}
+                              </CButton>
+                            </CTooltip>
                           )}
-                        </CButton>
+
+                          <CTooltip content="Delete">
+                            <CButton
+                              size="sm"
+                              color="danger"
+                              variant="ghost"
+                              aria-label="Delete employee"
+                              disabled={deletingId === emp.id}
+                              onClick={() => handleDelete(emp)}
+                            >
+                              {deletingId === emp.id ? (
+                                <CSpinner size="sm" />
+                              ) : (
+                                <CIcon icon={cilTrash} />
+                              )}
+                            </CButton>
+                          </CTooltip>
+                        </div>
                       </CTableDataCell>
                     </CTableRow>
                   ))}
