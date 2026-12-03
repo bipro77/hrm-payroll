@@ -27,7 +27,7 @@ import {
   CTooltip,
 } from "@coreui/react";
 import { CIcon } from "@coreui/icons-react";
-import { cilPencil, cilTrash, cilEnvelopeClosed } from "@coreui/icons";
+import { cilPencil, cilTrash, cilEnvelopeClosed, cilUserPlus } from "@coreui/icons";
 import { getRole } from "../../auth/authStorage";
 import type { Role } from "../../auth/types";
 
@@ -230,6 +230,14 @@ export default function EmployeePage() {
     }
   };
 
+  // TODO: replace the body with your existing "Create account" logic.
+  // main has no endpoint for adding a login to an existing employee yet.
+  const handleCreateAccount = (employee: Employee) => {
+    setSuccess("");
+    setError("");
+    setWarning(`Create account for ${employee.email} is not connected yet.`);
+  };
+
   const handleDelete = async (employee: Employee) => {
     const confirmed = window.confirm(`Delete ${employee.name}?`);
 
@@ -326,13 +334,19 @@ export default function EmployeePage() {
                             </CButton>
                           </CTooltip>
 
-                          {/* Create account button goes here (shown only when !emp.hasAccount):
-                              <CTooltip content="Create login account">
-                                <CButton size="sm" color="success" variant="ghost"
-                                  aria-label="Create login account" onClick={...}>
-                                  <CIcon icon={cilUserPlus} />
-                                </CButton>
-                              </CTooltip> */}
+                          {!emp.hasAccount && (
+                            <CTooltip content="Create login account">
+                              <CButton
+                                size="sm"
+                                color="success"
+                                variant="ghost"
+                                aria-label="Create login account"
+                                onClick={() => handleCreateAccount(emp)}
+                              >
+                                <CIcon icon={cilUserPlus} />
+                              </CButton>
+                            </CTooltip>
+                          )}
 
                           {emp.invitationPending && (
                             <CTooltip content="Send invitation again">
