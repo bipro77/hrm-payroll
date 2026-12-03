@@ -23,6 +23,8 @@ export default function ResetPasswordPage() {
   const [searchParams]  = useSearchParams();
   const navigate        = useNavigate();
   const token           = searchParams.get("token") ?? "";
+  // Set by the link in an account invitation email (a new employee choosing a first password).
+  const invited         = searchParams.get("invited") === "1";
 
   const [newPassword, setNewPassword]         = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -90,7 +92,9 @@ export default function ResetPasswordPage() {
       setLoading(true);
       await resetPassword(token, newPassword);
       navigate("/login", {
-        state: { message: "Password reset successfully. Please sign in." },
+        state: { message: invited
+            ? "Password set. Sign in with your email address and the new password."
+            : "Password reset successfully. Please sign in." },
       });
     } catch (err) {
       setError(
@@ -109,8 +113,12 @@ export default function ResetPasswordPage() {
             <CCard className="border-0 shadow-sm">
               <CCardBody className="p-4">
                 <div className="mb-4">
-                  <h1 className="h3 mb-1">Reset Password</h1>
-                  <p className="text-body-secondary mb-0">Choose a new password.</p>
+                  <h1 className="h3 mb-1">{invited ? "Welcome to HRM Payroll" : "Reset Password"}</h1>
+                  <p className="text-body-secondary mb-0">
+                    {invited
+                      ? "Choose a password to finish setting up your account."
+                      : "Choose a new password."}
+                  </p>
                 </div>
 
                 {error && (
@@ -203,10 +211,10 @@ export default function ResetPasswordPage() {
                     {loading ? (
                       <>
                         <CSpinner size="sm" className="me-2" />
-                        Resetting...
+                        {invited ? "Saving..." : "Resetting..."}
                       </>
                     ) : (
-                      "Reset Password"
+                      invited ? "Set Password" : "Reset Password"
                     )}
                   </CButton>
                 </CForm>

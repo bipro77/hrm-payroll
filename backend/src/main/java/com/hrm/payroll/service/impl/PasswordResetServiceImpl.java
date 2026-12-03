@@ -88,6 +88,7 @@ public class PasswordResetServiceImpl implements PasswordResetService {
 
         User user = token.getUser();
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        user.setPasswordSet(true);
         userRepository.save(user);
 
         // Mark token consumed — keeps the row for audit; cleanup handles deletion later

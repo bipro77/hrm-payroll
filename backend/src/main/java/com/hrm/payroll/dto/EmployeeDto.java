@@ -40,4 +40,10 @@ public class EmployeeDto {
 
     @Positive(message = "Salary must be positive")
     private BigDecimal salary;
+
+    /** Response only: whether a login account is linked to this employee. */
+    private Boolean hasAccount;
+
+    /** Response only: the account exists but its owner has not chosen a password yet. */
+    private Boolean invitationPending;
 }
