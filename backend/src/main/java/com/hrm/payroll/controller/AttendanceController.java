@@ -1,6 +1,8 @@
 package com.hrm.payroll.controller;
 
 import com.hrm.payroll.dto.AttendanceRequest;
+import com.hrm.payroll.dto.AutoMarkResult;
+import com.hrm.payroll.service.AttendanceAutoMarkService;
 import com.hrm.payroll.dto.AttendanceResponse;
 import com.hrm.payroll.dto.AttendanceSummaryResponse;
 import com.hrm.payroll.dto.PagedResponse;
@@ -40,6 +42,7 @@ import java.util.Map;
 public class AttendanceController {
 
     private final AttendanceService attendanceService;
+    private final AttendanceAutoMarkService autoMarkService;
 
     // =========================================================================
     // CHECK IN (employee self-service)
@@ -199,6 +202,22 @@ public class AttendanceController {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(attendanceService.overrideAttendance(employeeId, request, authentication.getName()));
+    }
+
+    // =========================================================================
+    // MARK MISSING DAYS (HR+)
+    // =========================================================================
+
+    /**
+     * Records ABSENT (or ON_LEAVE) for everyone who has no attendance on a finished working day.
+     * The same thing runs every night; use this for a day the job missed. Safe to repeat.
+     */
+    @PreAuthorize("hasAnyRole('HR_MANAGER', 'ADMIN', 'SUPER_ADMIN')")
+    @PostMapping("/mark-absent")
+    public ResponseEntity<AutoMarkResult> markAbsent(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+
+        return ResponseEntity.ok(autoMarkService.markMissingAttendance(date));
     }
 
     // =========================================================================

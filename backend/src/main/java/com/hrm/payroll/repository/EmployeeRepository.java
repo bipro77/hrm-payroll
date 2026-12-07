@@ -51,6 +51,16 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
      */
     Optional<Employee> findByEmail(String email);
 
+    /** Employees with no attendance record on the given day. */
+    @org.springframework.data.jpa.repository.Query("""
+            SELECT e FROM Employee e
+            WHERE NOT EXISTS (
+                SELECT 1 FROM Attendance a
+                WHERE a.employee = e AND a.attendanceDate = :date)
+            """)
+    java.util.List<Employee> findWithoutAttendanceOn(
+            @org.springframework.data.repository.query.Param("date") java.time.LocalDate date);
+
     /**
      * Check if employee exists by email.
      *

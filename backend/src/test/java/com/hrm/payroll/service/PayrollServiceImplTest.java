@@ -165,6 +165,89 @@ class PayrollServiceImplTest {
         assertThat(result.getUnpaidLeaveDeduction()).isEqualByComparingTo("4545.46");
     }
 
+    // ── absent days ──────────────────────────────────────────────────────────
+
+    private void absentOn(LocalDate... dates) {
+        when(attendanceRepository.findAbsentDates(eq(7L), any(LocalDate.class), any(LocalDate.class)))
+                .thenReturn(List.of(dates));
+    }
+
+    @Test
+    void everyAbsentWorkingDayCostsAPerDayShare() {
+        absentOn(LocalDate.of(2026, 10, 5), LocalDate.of(2026, 10, 6), LocalDate.of(2026, 10, 7));
+
+        PayrollResponse result = serviceWith(DEFAULT_RATES).generatePayroll(october(), "hr");
+
+        // 50,000 / 22 = 2,272.73 per day, for 3 days
+        assertThat(result.getAbsentDays()).isEqualByComparingTo("3.0");
+        assertThat(result.getAbsentDeduction()).isEqualByComparingTo("6818.19");
+        assertThat(result.getTotalDeductions()).isEqualByComparingTo("16893.19");
+        assertThat(result.getNetSalary()).isEqualByComparingTo("60606.81");
+    }
+
+    @Test
+    void noAbsentDaysMeansNoAbsentDeduction() {
+        PayrollResponse result = serviceWith(DEFAULT_RATES).generatePayroll(october(), "hr");
+
+        assertThat(result.getAbsentDays()).isEqualByComparingTo("0");
+        assertThat(result.getAbsentDeduction()).isEqualByComparingTo("0.00");
+        assertThat(result.getTotalDeductions()).isEqualByComparingTo("10075.00");
+    }
+
+    @Test
+    void anAbsentMarkOnAWeekendIsNotDeducted() {
+        // Sat 3 and Sun 4 Oct 2026 are not working days, so they were never paid for separately.
+        absentOn(LocalDate.of(2026, 10, 3), LocalDate.of(2026, 10, 4));
+
+        PayrollResponse result = serviceWith(DEFAULT_RATES).generatePayroll(october(), "hr");
+
+        assertThat(result.getAbsentDays()).isEqualByComparingTo("0");
+        assertThat(result.getAbsentDeduction()).isEqualByComparingTo("0.00");
+    }
+
+    @Test
+    void anAbsentDayInsideApprovedUnpaidLeaveIsDeductedOnlyOnce() {
+        Leave unpaid = Leave.builder()
+                .startDate(LocalDate.of(2026, 10, 5)).endDate(LocalDate.of(2026, 10, 6)).build();
+        when(leaveRepository.findApprovedUnpaidLeavesOverlappingMonth(
+                eq(7L), any(LocalDate.class), any(LocalDate.class))).thenReturn(List.of(unpaid));
+        // Mon 5 is inside the unpaid leave, Wed 7 is not.
+        absentOn(LocalDate.of(2026, 10, 5), LocalDate.of(2026, 10, 7));
+
+        PayrollResponse result = serviceWith(DEFAULT_RATES).generatePayroll(october(), "hr");
+
+        assertThat(result.getUnpaidLeaveDeduction()).isEqualByComparingTo("4545.46");
+        assertThat(result.getAbsentDays()).isEqualByComparingTo("1.0");
+        assertThat(result.getAbsentDeduction()).isEqualByComparingTo("2272.73");
+    }
+
+    @Test
+    void anAbsentHolidayIsNotDeducted() {
+        LeaveRules withHoliday = new LeaveRules(
+                Set.of(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY), Set.of(LocalDate.of(2026, 10, 1)));
+        PayrollServiceImpl service = new PayrollServiceImpl(payrollRepository, employeeRepository,
+                userRepository, attendanceRepository, leaveRepository, auditService, DEFAULT_RATES,
+                new LeaveDayCalculator(withHoliday));
+        absentOn(LocalDate.of(2026, 10, 1));
+
+        assertThat(service.generatePayroll(october(), "hr").getAbsentDays()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void aMonthOfAbsenceCannotPushNetPayBelowZero() {
+        LocalDate[] everyWorkingDay = java.util.stream.Stream.iterate(
+                        LocalDate.of(2026, 10, 1), d -> d.plusDays(1)).limit(31)
+                .filter(d -> d.getDayOfWeek() != DayOfWeek.SATURDAY && d.getDayOfWeek() != DayOfWeek.SUNDAY)
+                .toArray(LocalDate[]::new);
+        absentOn(everyWorkingDay);
+
+        PayrollResponse result = serviceWith(DEFAULT_RATES).generatePayroll(october(), "hr");
+
+        assertThat(result.getAbsentDays()).isEqualByComparingTo("22");
+        assertThat(result.getAbsentDeduction()).isEqualByComparingTo("50000.00");
+        assertThat(result.getNetSalary()).isGreaterThanOrEqualTo(BigDecimal.ZERO);
+    }
+
     @Test
     void holidaysAreLeftOutOfTheWorkingDayDivisor() {
         LeaveRules withHoliday = new LeaveRules(

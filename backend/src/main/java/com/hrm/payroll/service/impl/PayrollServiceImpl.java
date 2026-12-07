@@ -339,7 +339,13 @@ public class PayrollServiceImpl implements PayrollService {
         BigDecimal presentDays = calculatePresentDays(employee.getId(), month, year);
 
         // ── Leave: unpaid leave days within the month ────────────────────────
-        BigDecimal unpaidLeaveDays = calculateUnpaidLeaveDays(employee.getId(), month, year);
+        YearMonth  payMonth        = YearMonth.of(year, month);
+        List<Leave> unpaidLeaves   = leaveRepository.findApprovedUnpaidLeavesOverlappingMonth(
+                employee.getId(), payMonth.atDay(1), payMonth.atEndOfMonth());
+        BigDecimal unpaidLeaveDays = calculateUnpaidLeaveDays(unpaidLeaves, payMonth);
+
+        // ── Attendance: days marked absent ───────────────────────────────────
+        BigDecimal absentDays = calculateAbsentDays(employee.getId(), payMonth, unpaidLeaves);
 
         // ── Earnings ─────────────────────────────────────────────────────────
         BigDecimal hra               = percent(basic, rates.houseRentAllowance());
@@ -361,7 +367,16 @@ public class PayrollServiceImpl implements PayrollService {
                 .multiply(unpaidLeaveDays)
                 .setScale(SCALE, RoundingMode.HALF_UP);
 
-        BigDecimal totalDeductions   = pf.add(professionalTax).add(incomeTax).add(unpaidDeduction);
+        // The rounded per-day share times many days can overshoot the basic salary by a few paise
+        // (50,000 / 22 = 2,272.73, times 22 = 50,000.06). Attendance-based cuts never exceed what
+        // is left of the basic salary after unpaid leave.
+        BigDecimal absentDeduction   = perDaySalary
+                .multiply(absentDays)
+                .setScale(SCALE, RoundingMode.HALF_UP)
+                .min(basic.subtract(unpaidDeduction).max(BigDecimal.ZERO));
+
+        BigDecimal totalDeductions   = pf.add(professionalTax).add(incomeTax)
+                .add(unpaidDeduction).add(absentDeduction);
         BigDecimal net               = gross.subtract(totalDeductions)
                                             .max(BigDecimal.ZERO.setScale(SCALE));
 
@@ -372,6 +387,7 @@ public class PayrollServiceImpl implements PayrollService {
                 .workingDays(workingDays)
                 .presentDays(presentDays)
                 .unpaidLeaveDays(unpaidLeaveDays)
+                .absentDays(absentDays)
                 .basicSalary(basic)
                 .hra(hra)
                 .transportAllowance(transport)
@@ -381,6 +397,7 @@ public class PayrollServiceImpl implements PayrollService {
                 .professionalTax(professionalTax)
                 .incomeTax(incomeTax)
                 .unpaidLeaveDeduction(unpaidDeduction)
+                .absentDeduction(absentDeduction)
                 .totalDeductions(totalDeductions)
                 .netSalary(net)
                 .status(PayrollStatus.DRAFT)
@@ -438,14 +455,10 @@ public class PayrollServiceImpl implements PayrollService {
      * Handles leaves that span month boundaries by clamping each leave's
      * date range to [firstDay, lastDay] before counting.
      */
-    private BigDecimal calculateUnpaidLeaveDays(Long employeeId, int month, int year) {
+    private BigDecimal calculateUnpaidLeaveDays(List<Leave> unpaidLeaves, YearMonth ym) {
 
-        YearMonth ym       = YearMonth.of(year, month);
         LocalDate firstDay = ym.atDay(1);
         LocalDate lastDay  = ym.atEndOfMonth();
-
-        List<Leave> unpaidLeaves = leaveRepository
-                .findApprovedUnpaidLeavesOverlappingMonth(employeeId, firstDay, lastDay);
 
         // Only working days are deducted: the per-day salary is basic / working days, so a weekend
         // or holiday inside the leave must not cost a day's pay. Clamped to the month so leaves
@@ -457,6 +470,26 @@ public class PayrollServiceImpl implements PayrollService {
         }
 
         return BigDecimal.valueOf(totalDays).setScale(1, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * Counts the working days in the month that attendance marks ABSENT.
+     *
+     * - Only recorded ABSENT days count. A day with no attendance record is not treated as
+     *   absent, so a missing entry never costs the employee a day's pay by accident.
+     * - Weekends and holidays are skipped, because the per-day salary only spreads over working days.
+     * - A day already covered by approved unpaid leave is skipped, so it is deducted once, not twice.
+     */
+    private BigDecimal calculateAbsentDays(Long employeeId, YearMonth ym, List<Leave> unpaidLeaves) {
+        long days = attendanceRepository
+                .findAbsentDates(employeeId, ym.atDay(1), ym.atEndOfMonth())
+                .stream()
+                .filter(dayCalculator::isWorkingDay)
+                .filter(date -> unpaidLeaves.stream().noneMatch(
+                        leave -> !date.isBefore(leave.getStartDate()) && !date.isAfter(leave.getEndDate())))
+                .count();
+
+        return BigDecimal.valueOf(days).setScale(1, RoundingMode.HALF_UP);
     }
 
     /**
@@ -512,6 +545,7 @@ public class PayrollServiceImpl implements PayrollService {
                 .workingDays(p.getWorkingDays())
                 .presentDays(p.getPresentDays())
                 .unpaidLeaveDays(p.getUnpaidLeaveDays())
+                .absentDays(p.getAbsentDays())
                 .basicSalary(p.getBasicSalary())
                 .hra(p.getHra())
                 .transportAllowance(p.getTransportAllowance())
@@ -521,6 +555,7 @@ public class PayrollServiceImpl implements PayrollService {
                 .professionalTax(p.getProfessionalTax())
                 .incomeTax(p.getIncomeTax())
                 .unpaidLeaveDeduction(p.getUnpaidLeaveDeduction())
+                .absentDeduction(p.getAbsentDeduction())
                 .totalDeductions(p.getTotalDeductions())
                 .netSalary(p.getNetSalary())
                 .status(p.getStatus())

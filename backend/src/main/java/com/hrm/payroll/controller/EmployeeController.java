@@ -2,6 +2,7 @@ package com.hrm.payroll.controller;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 
+import com.hrm.payroll.dto.CreateAccountRequest;
 import com.hrm.payroll.dto.EmployeeDto;
 import com.hrm.payroll.dto.OnboardEmployeeRequest;
 import com.hrm.payroll.dto.OnboardEmployeeResponse;
@@ -79,6 +80,19 @@ public class EmployeeController {
             @Valid @RequestBody OnboardEmployeeRequest request) {
 
         return ResponseEntity.status(HttpStatus.CREATED).body(onboardingService.onboard(request));
+    }
+
+    /**
+     * Creates a login account for an existing employee who has none (for example one added before
+     * onboarding existed). The username is the employee's email and an invitation is emailed.
+     */
+    @PostMapping("/{id}/account")
+    public ResponseEntity<OnboardEmployeeResponse> createAccount(
+            @PathVariable Long id,
+            @RequestBody(required = false) CreateAccountRequest request) {
+
+        Role role = request != null ? request.getRole() : null;
+        return ResponseEntity.status(HttpStatus.CREATED).body(onboardingService.createAccount(id, role));
     }
 
     /** Sends a new invitation link to an employee who has not chosen a password yet. */

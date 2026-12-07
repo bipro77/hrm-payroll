@@ -90,6 +90,12 @@ const STATUS_COLORS: Record<AttendanceStatus, string> = {
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
 const today = () => new Date().toISOString().split("T")[0];
+// Local calendar date (en-CA formats as YYYY-MM-DD), so "yesterday" matches the user's own day.
+const yesterday = () => {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  return d.toLocaleDateString("en-CA");
+};
 const thisYear  = () => new Date().getFullYear();
 const thisMonth = () => new Date().getMonth() + 1;
 
@@ -134,6 +140,10 @@ export default function AttendancePage() {
   const [overrideTarget, setOverrideTarget] = useState<AttendanceRecord | null>(null);
   const [showOverride, setShowOverride]     = useState(false);
   const [overrideSaving, setOverrideSaving] = useState(false);
+
+  // HR: record absence for a finished day nobody checked in on (the same job runs every night)
+  const [markDate, setMarkDate]       = useState(yesterday());
+  const [markLoading, setMarkLoading] = useState(false);
 
   // ── Shared ───────────────────────────────────────────────────────────────
   const [error, setError]     = useState("");
@@ -275,6 +285,28 @@ export default function AttendancePage() {
     });
     setOverrideEmpId(String(record.employeeId));
     setShowOverride(true);
+  };
+
+  const handleMarkAbsent = async () => {
+    setMarkLoading(true);
+    setError("");
+    setSuccess("");
+
+    try {
+      const res = await API.post("/attendance/mark-absent", null, { params: { date: markDate } });
+      const { markedAbsent, markedOnLeave } = res.data;
+      setSuccess(
+        markedAbsent + markedOnLeave === 0
+          ? `Nothing to mark for ${markDate}: everyone already has a record, or it was not a working day.`
+          : `${markDate}: ${markedAbsent} marked absent, ${markedOnLeave} marked on leave.`
+      );
+      setAllPage(0);
+      loadAllAttendance();
+    } catch (err) {
+      setError(getApiErrorMessage(err, "Failed to mark absent"));
+    } finally {
+      setMarkLoading(false);
+    }
   };
 
   const closeOverride = () => {
@@ -553,9 +585,29 @@ export default function AttendancePage() {
     <CCard className="mb-4">
       <CCardHeader className="d-flex justify-content-between align-items-center">
         <strong>All Employee Attendance</strong>
-        <CButton color="primary" size="sm" onClick={openOverrideNew}>
-          + Override / Add Record
-        </CButton>
+        <div className="d-flex align-items-center gap-2 flex-wrap justify-content-end">
+          <CFormInput
+            type="date"
+            size="sm"
+            style={{ width: "10.5rem" }}
+            aria-label="Day to mark absent"
+            title="A finished day. Everyone with no record on it is marked absent (or on leave)."
+            max={yesterday()}
+            value={markDate}
+            onChange={(e) => setMarkDate(e.target.value)}
+          />
+          <CButton
+            color="warning"
+            size="sm"
+            disabled={markLoading || !markDate}
+            onClick={handleMarkAbsent}
+          >
+            {markLoading ? "Marking..." : "Mark absent"}
+          </CButton>
+          <CButton color="primary" size="sm" onClick={openOverrideNew}>
+            + Override / Add Record
+          </CButton>
+        </div>
       </CCardHeader>
       <CCardBody>
         <CRow className="mb-3 g-2 align-items-end">

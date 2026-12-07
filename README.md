@@ -40,7 +40,7 @@ It is built as a modular monolith: one deployable backend, organised by feature 
 | Account security | Login rate limiting with temporary lockout, BCrypt password hashing, change password (revokes all refresh tokens), forgot/reset password by email |
 | Access control | Four ranked roles, URL rules in `SecurityConfig`, method rules via `@PreAuthorize`, rules for who can create which role |
 | Employees | Create, read, update, delete; paginated listing. HR adds an employee and, optionally, their login in one step; the employee gets an email to choose a password. Listing needs `HR_MANAGER`+; an `EMPLOYEE` can read only their own linked record |
-| Attendance | Check-in and check-out, personal and per-employee summaries, HR override, today's present count |
+| Attendance | Check-in and check-out, personal and per-employee summaries, HR override, today's present count. A nightly job records ABSENT (or ON_LEAVE) for working days nobody checked in on |
 | Leave | Apply, approve, reject, cancel (including approved leave before it starts); balance counts working days only; personal history; HR review queue |
 | Payroll | Payslip generation for one employee or in bulk, own and team payslips, status updates, delete |
 | Errors | Global exception handler returning consistent JSON error bodies |
@@ -212,6 +212,10 @@ The backend loads an optional `.env` file from the project root through `spring.
 | `auth.rate-limit.max-attempts` | `5` | Failed logins allowed per window |
 | `auth.rate-limit.window-ms` | `60000` | Rate-limit window |
 | `auth.rate-limit.lockout-ms` | `900000` (15 min) | Lockout duration after the limit is reached |
+| `attendance.auto-absent.enabled` | `true` | Turn the nightly absence marking on or off (`ATTENDANCE_AUTO_ABSENT_ENABLED`) |
+| `attendance.auto-absent.cron` | `0 30 0 * * *` | When it runs, in Spring cron format (`ATTENDANCE_AUTO_ABSENT_CRON`) |
+| `attendance.auto-absent.zone` | server time zone | Time zone for the schedule, for example `Asia/Dhaka` (`ATTENDANCE_AUTO_ABSENT_ZONE`) |
+| `attendance.auto-absent.catch-up-days` | `7` | Days re-checked at startup (`ATTENDANCE_AUTO_ABSENT_CATCH_UP_DAYS`) |
 | `auth.invitation.expiration-ms` | `172800000` (48 h) | How long the "choose your password" link in an account invitation works |
 | `auth.trusted-proxy-ips` | empty | Reverse-proxy IPs allowed to set `X-Forwarded-For`. Set this in production. |
 | `spring.jpa.hibernate.ddl-auto` | `update` (dev), `validate` (prod) | Production never changes the schema automatically. Flyway applies migrations from `db/migration`. |
@@ -225,6 +229,8 @@ The backend loads an optional `.env` file from the project root through `spring.
 | `leave.holidays` | empty | Public holidays, ISO dates such as `2026-12-16,2026-12-25` |
 
 The weekend and holidays form the working calendar. Leave balance counts only working days, unpaid leave deducts only working days, and the payroll per-day divisor is the number of working days in the month, so all three always agree. Set them with `LEAVE_WEEKEND_DAYS` and `LEAVE_HOLIDAYS`, or in `application.properties`. A change needs a restart and applies only to leave requested and payroll generated afterwards; leave that is already approved is never recounted. The application refuses to start if every day of the week is a weekend.
+
+**Absent days are deducted.** Every working day that attendance marks `ABSENT` costs one per-day share (basic salary divided by the month's working days). A day with no attendance record is not treated as absent, so a forgotten entry never cuts pay by accident. Absent marks on weekends or holidays, and on days already covered by approved unpaid leave, are not deducted again. The combined cut can never exceed the basic salary. `HALF_DAY` and `ON_LEAVE` are not deducted here. Payrolls generated before this rule keep `absentDays` and `absentDeduction` at 0, so their stored totals stay valid.
 
 Payroll rates can also be set with environment variables, for example `PAYROLL_RATES_PROVIDENT_FUND=0.10`. Rates must be between 0 and 1 (the flat tax must not be negative). The application refuses to start on an invalid value. A changed rate applies only to payroll generated afterwards, and stored payroll is never recalculated.
 
@@ -300,6 +306,7 @@ The trail is read-only through the API. There is no endpoint to change or delete
 | GET | `/{id}` | HR_MANAGER+, or the employee's own record | Get one employee |
 | POST | `/` | HR_MANAGER+ | Create an employee only (no login account) |
 | POST | `/onboard` | HR_MANAGER+ | Create an employee and, with `createAccount: true`, a login account. The username is the employee's email. The account has no usable password until the employee follows the emailed link. The role defaults to `EMPLOYEE` and must be below the caller's. If the email cannot be sent the employee and account are kept and the response has `invitationSent: false`. |
+| POST | `/{id}/account` | HR_MANAGER+ | Create a login account for an existing employee who has none (for example one added before onboarding). Optional body `{"role": "EMPLOYEE"}`. The username is the employee's email and an invitation is emailed. Refused if the employee already has an account or the email is used by another account. |
 | POST | `/{id}/invitation` | HR_MANAGER+ | Send a new invitation link (the old one stops working). Only for accounts whose password is not set yet. |
 | PUT | `/{id}` | HR_MANAGER+ | Update an employee |
 | DELETE | `/{id}` | ADMIN+ | Delete an employee |
@@ -318,6 +325,9 @@ The trail is read-only through the API. There is no endpoint to change or delete
 | POST | `/employee/{employeeId}/override` | HR_MANAGER+ | Manual HR correction |
 | PUT | `/{id}` | HR_MANAGER+ | Update a record |
 | GET | `/today/count` | HR_MANAGER+ | Number of employees present today |
+| POST | `/mark-absent?date=YYYY-MM-DD` | HR_MANAGER+ | Record ABSENT (or ON_LEAVE for approved leave) for everyone with no record on a finished working day. The same job runs every night; use this for a day it missed. Safe to repeat. |
+
+**Automatic absence.** Without a record a day is neither present nor absent, so a person who never showed up would be missing from absence lists and payroll. Every night (default 00:30) the application records the previous working day: `ABSENT` for employees with no record, `ON_LEAVE` for those on approved leave. Weekends, holidays (`leave.*`) and days before an employee's joining date are skipped, existing records are never changed, and HR can correct an auto-marked day with the normal override. At startup the last 7 days are checked too, so a night the application was down is made up for. Run one application instance, or add a distributed lock, if you scale out.
 
 ### Leave (`/api/leaves`)
 
@@ -383,8 +393,9 @@ Current tests:
 - `LeaveServiceImplTest`, `LeaveRequestValidationTest`: leave balance, working-day counting, self-review, cancel rules and date rules
 - `LeaveDayCalculatorTest`, `LeaveRulesTest`: the working calendar and its configuration and validation
 - `GlobalExceptionHandlerTest`: client errors map to 400, 404, 405 and 415, not 500
-- `PayrollServiceImplTest`, `PayrollRatesTest`: salary calculation, configurable rates and their validation, and read auditing
+- `PayrollServiceImplTest`, `PayrollRatesTest`: salary calculation, absent and unpaid-leave deductions, configurable rates and their validation, and read auditing
 - `EmployeeOnboardingServiceImplTest`, `EmployeeOnboardingIntegrationTest`: account creation, invitation expiry, mail failure, role limits, and the whole journey over HTTP (HR adds an employee, the employee sets a password from the link, logs in and uses a self-service endpoint)
+- `AttendanceAutoMarkServiceImplTest`, `AttendanceAutoMarkIntegrationTest`: absent and on-leave marking, joining date, weekends and holidays, repeat runs, and the effect on payroll on real PostgreSQL
 - `HrmPayrollApplicationTests`: boots the whole application against real PostgreSQL 16 and Redis containers, applies every Flyway migration and validates the schema
 - `LeaveConcurrencyIntegrationTest`: two simultaneous applications cannot overspend the yearly balance (needs real PostgreSQL row locking)
 - `QueryIntegrationTest`: repository queries on real PostgreSQL (attendance filters, audit search, token-family revocation)

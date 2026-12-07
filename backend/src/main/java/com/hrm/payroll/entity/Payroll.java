@@ -82,6 +82,14 @@ public class Payroll {
     @Column(nullable = false, precision = 5, scale = 1)
     private BigDecimal unpaidLeaveDays;
 
+    /**
+     * Working days marked ABSENT in attendance and not already covered by approved unpaid leave.
+     * Each one costs a day's pay (see absentDeduction).
+     */
+    @Builder.Default
+    @Column(nullable = false, precision = 5, scale = 1)
+    private BigDecimal absentDays = BigDecimal.ZERO.setScale(1);
+
     // ── Earnings ──────────────────────────────────────────────────────────────
 
     /** Employee's base salary as stored on the Employee profile at generation time. */
@@ -125,7 +133,12 @@ public class Payroll {
     @Column(nullable = false, precision = 15, scale = 2)
     private BigDecimal unpaidLeaveDeduction;
 
-    /** pfDeduction + professionalTax + incomeTax + unpaidLeaveDeduction. */
+    /** Per-day salary × absentDays. */
+    @Builder.Default
+    @Column(nullable = false, precision = 15, scale = 2)
+    private BigDecimal absentDeduction = BigDecimal.ZERO.setScale(2);
+
+    /** pfDeduction + professionalTax + incomeTax + unpaidLeaveDeduction + absentDeduction. */
     @Column(nullable = false, precision = 15, scale = 2)
     private BigDecimal totalDeductions;
 

@@ -31,6 +31,9 @@ public enum AuditAction {
     PAYROLL_STATUS_CHANGED,
     PAYROLL_DELETED,
 
+    // ── Attendance ───────────────────────────────────────────────────────────
+    ATTENDANCE_AUTO_MARKED,
+
     // ── Leave ────────────────────────────────────────────────────────────────
     LEAVE_CANCELLED,
 

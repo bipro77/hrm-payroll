@@ -97,6 +97,42 @@ class EmployeeOnboardingIntegrationTest extends FullStackTestBase {
     }
 
     @Test
+    void anEmployeeAddedWithoutAnAccountCanGetOneLater() {
+        String adminToken = (String) login(ADMIN, ADMIN_PASSWORD).getBody().get("token");
+
+        // An employee created the old way has no login.
+        ResponseEntity<Map> created = rest.exchange("/api/employees", HttpMethod.POST,
+                new HttpEntity<>(Map.of("name", "Late Account", "email", "late.account@example.test"),
+                        bearer(adminToken)), Map.class);
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        Object id = created.getBody().get("id");
+
+        ResponseEntity<Map> account = rest.exchange("/api/employees/" + id + "/account", HttpMethod.POST,
+                new HttpEntity<>(bearer(adminToken)), Map.class);
+        assertThat(account.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(account.getBody().get("username")).isEqualTo("late.account@example.test");
+
+        // A second attempt is refused.
+        ResponseEntity<Map> again = rest.exchange("/api/employees/" + id + "/account", HttpMethod.POST,
+                new HttpEntity<>(bearer(adminToken)), Map.class);
+        assertThat(again.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+
+        // The employee can choose a password and use the self-service endpoints.
+        var user = userRepository.findByUsername("late.account@example.test").orElseThrow();
+        String token = tokenRepository.findAll().stream()
+                .filter(t -> t.getUser().getId().equals(user.getId()))
+                .findFirst().orElseThrow().getToken();
+        assertThat(rest.postForEntity("/api/auth/reset-password",
+                Map.of("token", token, "newPassword", NEW_PASSWORD), Map.class).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+        ResponseEntity<Map> session = login("late.account@example.test", NEW_PASSWORD);
+        assertThat(session.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(rest.exchange("/api/leaves/my", HttpMethod.GET,
+                new HttpEntity<>(bearer((String) session.getBody().get("token"))), Map.class)
+                .getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
     void anAdminCannotCreateAnAccountWithTheirOwnRoleOrAbove() {
         String adminToken = (String) login(ADMIN, ADMIN_PASSWORD).getBody().get("token");
 

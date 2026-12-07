@@ -37,6 +37,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -70,7 +71,8 @@ class EmployeeOnboardingServiceImplTest {
     }
 
     private void stubSaves() {
-        when(employeeRepository.save(any(Employee.class))).thenAnswer(inv -> {
+        // Lenient: creating an account for an existing employee never saves the employee.
+        lenient().when(employeeRepository.save(any(Employee.class))).thenAnswer(inv -> {
             Employee e = inv.getArgument(0);
             e.setId(10L);
             return e;
@@ -183,6 +185,87 @@ class EmployeeOnboardingServiceImplTest {
         service.onboard(req);
 
         verifyNoInteractions(roleSecurityService);
+    }
+
+    // ── account for an existing employee ─────────────────────────────────────
+
+    private Employee existingEmployee(String email) {
+        return Employee.builder().id(10L).name("Rahim Uddin").email(email).build();
+    }
+
+    @Test
+    void createAccountForAnExistingEmployeeLinksItAndSendsAnInvitation() {
+        stubSaves();
+        when(employeeRepository.findById(10L)).thenReturn(Optional.of(existingEmployee("Rahim@Example.com")));
+
+        OnboardEmployeeResponse response = service.createAccount(10L, null);
+
+        ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(saved.capture());
+        assertThat(saved.getValue().getUsername()).isEqualTo("rahim@example.com");
+        assertThat(saved.getValue().getRole()).isEqualTo(Role.EMPLOYEE);
+        assertThat(saved.getValue().isPasswordSet()).isFalse();
+        assertThat(saved.getValue().getEmployee().getId()).isEqualTo(10L);
+        assertThat(response.accountCreated()).isTrue();
+        assertThat(response.invitationSent()).isTrue();
+        verify(emailService).sendAccountInvitationEmail(eq("rahim@example.com"), eq("Rahim Uddin"), anyString(), eq(48L));
+        verify(employeeRepository, never()).save(any());
+    }
+
+    @Test
+    void createAccountKeepsTheAccountWhenTheEmailFails() {
+        stubSaves();
+        when(employeeRepository.findById(10L)).thenReturn(Optional.of(existingEmployee("rahim@example.com")));
+        doThrow(new RuntimeException("smtp down"))
+                .when(emailService).sendAccountInvitationEmail(anyString(), anyString(), anyString(), anyLong());
+
+        OnboardEmployeeResponse response = service.createAccount(10L, null);
+
+        assertThat(response.accountCreated()).isTrue();
+        assertThat(response.invitationSent()).isFalse();
+    }
+
+    @Test
+    void createAccountIsRefusedWhenTheEmployeeAlreadyHasOne() {
+        when(employeeRepository.findById(10L)).thenReturn(Optional.of(existingEmployee("rahim@example.com")));
+        when(userRepository.existsByEmployee_Id(10L)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.createAccount(10L, null)).isInstanceOf(DuplicateResourceException.class);
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void createAccountIsRefusedWhenTheEmailBelongsToAnotherAccount() {
+        when(employeeRepository.findById(10L)).thenReturn(Optional.of(existingEmployee("rahim@example.com")));
+        when(userRepository.existsByEmail("rahim@example.com")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.createAccount(10L, null)).isInstanceOf(DuplicateResourceException.class);
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void createAccountIsRefusedWhenTheEmailIsTooLongForALoginName() {
+        String longEmail = "a".repeat(95) + "@x.com";
+        when(employeeRepository.findById(10L)).thenReturn(Optional.of(existingEmployee(longEmail)));
+
+        assertThatThrownBy(() -> service.createAccount(10L, null)).isInstanceOf(BadRequestException.class);
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void createAccountIsRefusedForARoleTheCallerMayNotCreate() {
+        when(employeeRepository.findById(10L)).thenReturn(Optional.of(existingEmployee("rahim@example.com")));
+        when(roleSecurityService.canCreateRole(any(), eq(Role.ADMIN))).thenReturn(false);
+
+        assertThatThrownBy(() -> service.createAccount(10L, Role.ADMIN)).isInstanceOf(AccessDeniedException.class);
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void createAccountForAnUnknownEmployeeIsNotFound() {
+        when(employeeRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.createAccount(99L, null)).isInstanceOf(ResourceNotFoundException.class);
     }
 
     // ── resend ───────────────────────────────────────────────────────────────

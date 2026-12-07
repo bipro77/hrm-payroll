@@ -26,7 +26,8 @@ import {
   CSpinner,
 } from "@coreui/react";
 import { CIcon } from "@coreui/icons-react";
-import { cilPencil, cilTrash, cilEnvelopeClosed } from "@coreui/icons";
+import { cilPencil, cilTrash, cilEnvelopeClosed, cilUserFollow } from "@coreui/icons";
+import "./EmployeePage.css";
 import { getRole } from "../../auth/authStorage";
 import type { Role } from "../../auth/types";
 
@@ -37,6 +38,7 @@ interface Employee {
   department?: string;
   designation?: string;
   salary?: number;
+  joiningDate?: string;
   hasAccount?: boolean;
   invitationPending?: boolean;
 }
@@ -57,6 +59,7 @@ const emptyForm: EmployeeForm = {
   department: "",
   designation: "",
   salary: 0,
+  joiningDate: "",
 };
 
 export default function EmployeePage() {
@@ -77,6 +80,8 @@ export default function EmployeePage() {
   const [newRole, setNewRole] = useState<Role>("EMPLOYEE");
   const [resendingId, setResendingId] = useState<number | null>(null);
   const [warning, setWarning] = useState("");
+  const [accountFor, setAccountFor] = useState<Employee | null>(null);
+  const [accountRole, setAccountRole] = useState<Role>("EMPLOYEE");
 
   const assignableRoles = ROLES_BELOW[getRole() ?? "EMPLOYEE"];
 
@@ -120,6 +125,7 @@ export default function EmployeePage() {
       department: employee.department ?? "",
       designation: employee.designation ?? "",
       salary: employee.salary ?? 0,
+      joiningDate: employee.joiningDate ?? "",
     });
   };
 
@@ -145,7 +151,10 @@ export default function EmployeePage() {
     setSuccess("");
 
     try {
-      const res = await API.put(`/employees/${editEmployee.id}`, form);
+      const res = await API.put(`/employees/${editEmployee.id}`, {
+        ...form,
+        joiningDate: form.joiningDate || undefined,
+      });
 
       setEmployees((current) =>
         current.map((employee) =>
@@ -187,6 +196,7 @@ export default function EmployeePage() {
       const res = await API.post("/employees/onboard", {
         ...form,
         salary: form.salary || undefined,
+        joiningDate: form.joiningDate || undefined,
         createAccount,
         role: createAccount ? newRole : undefined,
       });
@@ -207,6 +217,46 @@ export default function EmployeePage() {
     } catch (err) {
       console.error(err);
       setError(getApiErrorMessage(err, "Failed to add employee"));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const openAccountModal = (employee: Employee) => {
+    setSuccess("");
+    setWarning("");
+    setError("");
+    setAccountRole("EMPLOYEE");
+    setAccountFor(employee);
+  };
+
+  const handleCreateAccount = async () => {
+    if (!accountFor) {
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+    setSuccess("");
+    setWarning("");
+
+    try {
+      const res = await API.post(`/employees/${accountFor.id}/account`, { role: accountRole });
+
+      if (res.data.invitationSent) {
+        setSuccess(`Account created. An invitation email was sent to ${accountFor.email}.`);
+      } else {
+        setWarning(
+          "Account created, but the invitation email could not be sent. " +
+            "Use the envelope button on the row to send it again."
+        );
+      }
+      setAccountFor(null);
+      loadEmployees();
+    } catch (err) {
+      console.error(err);
+      setError(getApiErrorMessage(err, "Failed to create account"));
+      setAccountFor(null);
     } finally {
       setSaving(false);
     }
@@ -288,6 +338,7 @@ export default function EmployeePage() {
                     <CTableHeaderCell>Department</CTableHeaderCell>
                     <CTableHeaderCell>Designation</CTableHeaderCell>
                     <CTableHeaderCell>Salary</CTableHeaderCell>
+                    <CTableHeaderCell>Joined</CTableHeaderCell>
                     <CTableHeaderCell>Login</CTableHeaderCell>
                     <CTableHeaderCell>Actions</CTableHeaderCell>
                   </CTableRow>
@@ -302,6 +353,7 @@ export default function EmployeePage() {
                       <CTableDataCell>{emp.department || "-"}</CTableDataCell>
                       <CTableDataCell>{emp.designation || "-"}</CTableDataCell>
                       <CTableDataCell>{emp.salary ?? "-"}</CTableDataCell>
+                      <CTableDataCell>{emp.joiningDate ?? "-"}</CTableDataCell>
                       <CTableDataCell>
                         {!emp.hasAccount && <CBadge color="secondary">No account</CBadge>}
                         {emp.hasAccount && emp.invitationPending && (
@@ -312,38 +364,62 @@ export default function EmployeePage() {
                         )}
                       </CTableDataCell>
                       <CTableDataCell>
-                        <CButton
-                          size="sm"
-                          color="info"
-                          className="me-2"
-                          onClick={() => openEditModal(emp)}
-                        >
-                          <CIcon icon={cilPencil} />
-                        </CButton>
-                        {emp.invitationPending && (
+                        <div className="d-flex align-items-center gap-2 flex-nowrap">
                           <CButton
                             size="sm"
-                            color="warning"
-                            className="me-2"
-                            title="Send invitation again"
-                            disabled={resendingId === emp.id}
-                            onClick={() => handleResend(emp)}
+                            color="info"
+                            className="employee-action"
+                            title="Edit employee"
+                            aria-label={`Edit ${emp.name}`}
+                            onClick={() => openEditModal(emp)}
                           >
-                            {resendingId === emp.id ? "Sending..." : (
-                              <CIcon icon={cilEnvelopeClosed} />
+                            <CIcon icon={cilPencil} />
+                          </CButton>
+                          {!emp.hasAccount && (
+                            <CButton
+                              size="sm"
+                              color="success"
+                              className="employee-action text-white"
+                              title="Create login account"
+                              aria-label={`Create login account for ${emp.name}`}
+                              onClick={() => openAccountModal(emp)}
+                            >
+                              <CIcon icon={cilUserFollow} />
+                            </CButton>
+                          )}
+                          {emp.invitationPending && (
+                            <CButton
+                              size="sm"
+                              color="warning"
+                              className="employee-action"
+                              title="Send invitation again"
+                              aria-label={`Send invitation again to ${emp.name}`}
+                              disabled={resendingId === emp.id}
+                              onClick={() => handleResend(emp)}
+                            >
+                              {resendingId === emp.id ? (
+                                <CSpinner size="sm" />
+                              ) : (
+                                <CIcon icon={cilEnvelopeClosed} />
+                              )}
+                            </CButton>
+                          )}
+                          <CButton
+                            size="sm"
+                            color="danger"
+                            className="employee-action"
+                            title="Delete employee"
+                            aria-label={`Delete ${emp.name}`}
+                            disabled={deletingId === emp.id}
+                            onClick={() => handleDelete(emp)}
+                          >
+                            {deletingId === emp.id ? (
+                              <CSpinner size="sm" />
+                            ) : (
+                              <CIcon icon={cilTrash} />
                             )}
                           </CButton>
-                        )}
-                        <CButton
-                          size="sm"
-                          color="danger"
-                          disabled={deletingId === emp.id}
-                          onClick={() => handleDelete(emp)}
-                        >
-                          {deletingId === emp.id ? "Deleting..." : (
-                            <CIcon icon={cilTrash} />
-                          )}
-                        </CButton>
+                        </div>
                       </CTableDataCell>
                     </CTableRow>
                   ))}
@@ -422,6 +498,18 @@ export default function EmployeePage() {
               onChange={(event) => updateForm("salary", event.target.value)}
             />
           </div>
+          <div className="mb-3">
+            <CFormLabel htmlFor="add-joining">Joining date</CFormLabel>
+            <CFormInput
+              id="add-joining"
+              type="date"
+              value={form.joiningDate}
+              onChange={(event) => updateForm("joiningDate", event.target.value)}
+            />
+            <small className="text-body-secondary">
+              Days before this date are never marked absent. Leave empty for today.
+            </small>
+          </div>
 
           <CFormCheck
             id="add-create-account"
@@ -454,6 +542,41 @@ export default function EmployeePage() {
             onClick={handleAdd}
           >
             {saving ? "Adding..." : "Add employee"}
+          </CButton>
+        </CModalFooter>
+      </CModal>
+
+      <CModal visible={Boolean(accountFor)} onClose={() => setAccountFor(null)}>
+        <CModalHeader>
+          <CModalTitle>Create login account</CModalTitle>
+        </CModalHeader>
+        <CModalBody>
+          <p>
+            An account will be created for <strong>{accountFor?.name}</strong> with the login name{" "}
+            <strong>{accountFor?.email.toLowerCase()}</strong>, and an invitation email will be sent so
+            they can choose a password.
+          </p>
+          {assignableRoles.length > 1 && (
+            <div>
+              <CFormLabel htmlFor="account-role">Role</CFormLabel>
+              <CFormSelect
+                id="account-role"
+                value={accountRole}
+                onChange={(event) => setAccountRole(event.target.value as Role)}
+              >
+                {assignableRoles.slice().reverse().map((role) => (
+                  <option key={role} value={role}>{role}</option>
+                ))}
+              </CFormSelect>
+            </div>
+          )}
+        </CModalBody>
+        <CModalFooter>
+          <CButton color="secondary" variant="outline" onClick={() => setAccountFor(null)}>
+            Cancel
+          </CButton>
+          <CButton color="primary" disabled={saving} onClick={handleCreateAccount}>
+            {saving ? "Creating..." : "Create account and send invitation"}
           </CButton>
         </CModalFooter>
       </CModal>
@@ -500,7 +623,7 @@ export default function EmployeePage() {
             />
           </div>
 
-          <div>
+          <div className="mb-3">
             <CFormLabel htmlFor="employee-salary">Salary</CFormLabel>
             <CFormInput
               id="employee-salary"
@@ -509,6 +632,18 @@ export default function EmployeePage() {
               value={form.salary}
               onChange={(event) => updateForm("salary", event.target.value)}
             />
+          </div>
+          <div>
+            <CFormLabel htmlFor="employee-joining">Joining date</CFormLabel>
+            <CFormInput
+              id="employee-joining"
+              type="date"
+              value={form.joiningDate}
+              onChange={(event) => updateForm("joiningDate", event.target.value)}
+            />
+            <small className="text-body-secondary">
+              Days before this date are never marked absent. Leave empty for today.
+            </small>
           </div>
         </CModalBody>
         <CModalFooter>

@@ -30,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 /**
@@ -54,6 +55,9 @@ public class EmployeeOnboardingServiceImpl implements EmployeeOnboardingService 
     private final RoleSecurityService roleSecurityService;
     private final EmailService emailService;
     private final AuditService auditService;
+
+    /** Keeps the email usable as a username and as the audit actor name (VARCHAR 100). */
+    private static final int MAX_LOGIN_EMAIL_LENGTH = 100;
 
     @Value("${auth.invitation.expiration-ms:172800000}")
     private long invitationExpirationMs;
@@ -80,6 +84,7 @@ public class EmployeeOnboardingServiceImpl implements EmployeeOnboardingService 
                 .department(request.getDepartment())
                 .designation(request.getDesignation())
                 .salary(request.getSalary())
+                .joiningDate(request.getJoiningDate() != null ? request.getJoiningDate() : LocalDate.now())
                 .build());
         auditService.record(AuditAction.EMPLOYEE_CREATED, "EMPLOYEE", String.valueOf(employee.getId()),
                 "account=" + request.isCreateAccount());
@@ -89,22 +94,35 @@ public class EmployeeOnboardingServiceImpl implements EmployeeOnboardingService 
             return new OnboardEmployeeResponse(dto, false, false, null);
         }
 
-        User user = userRepository.save(User.builder()
-                .username(email)
-                .email(email)
-                // Random and never disclosed, so the account cannot be used before the
-                // employee chooses a password.
-                .password(passwordEncoder.encode(UUID.randomUUID().toString()))
-                .passwordSet(false)
-                .role(role)
-                .active(true)
-                .employee(employee)
-                .build());
-        auditService.record(AuditAction.USER_REGISTERED, "USER", String.valueOf(user.getId()),
-                "user=" + user.getUsername() + " role=" + role + " employee=" + employee.getId());
-
+        User user = saveAccount(employee, email, role);
         boolean sent = sendInvitation(user, employee.getName());
         return new OnboardEmployeeResponse(dto, true, sent, user.getUsername());
+    }
+
+    @Override
+    @Transactional
+    public OnboardEmployeeResponse createAccount(Long employeeId, Role requestedRole) {
+        Employee employee = employeeRepository.findById(employeeId)
+                .orElseThrow(() -> new ResourceNotFoundException("Employee", "id", employeeId));
+        Role role = requestedRole != null ? requestedRole : Role.EMPLOYEE;
+        String email = employee.getEmail().trim().toLowerCase();
+
+        if (userRepository.existsByEmployee_Id(employeeId)) {
+            throw new DuplicateResourceException("This employee already has a login account");
+        }
+        if (email.length() > MAX_LOGIN_EMAIL_LENGTH) {
+            throw new BadRequestException("The employee's email is too long to be used as a login name (max "
+                    + MAX_LOGIN_EMAIL_LENGTH + " characters). Shorten it first.");
+        }
+        if (userRepository.existsByEmail(email) || userRepository.existsByUsername(email)) {
+            throw new DuplicateResourceException(
+                    "A login account with this email already exists. An admin can link it to the employee instead.");
+        }
+        assertCanCreateRole(role);
+
+        User user = saveAccount(employee, email, role);
+        boolean sent = sendInvitation(user, employee.getName());
+        return new OnboardEmployeeResponse(toDto(employee, true, true), true, sent, user.getUsername());
     }
 
     @Override
@@ -125,6 +143,22 @@ public class EmployeeOnboardingServiceImpl implements EmployeeOnboardingService 
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────
+
+    /** The account has a random hash nobody knows, so it cannot be used before a password is chosen. */
+    private User saveAccount(Employee employee, String email, Role role) {
+        User user = userRepository.save(User.builder()
+                .username(email)
+                .email(email)
+                .password(passwordEncoder.encode(UUID.randomUUID().toString()))
+                .passwordSet(false)
+                .role(role)
+                .active(true)
+                .employee(employee)
+                .build());
+        auditService.record(AuditAction.USER_REGISTERED, "USER", String.valueOf(user.getId()),
+                "user=" + user.getUsername() + " role=" + role + " employee=" + employee.getId());
+        return user;
+    }
 
     /** Used by onboard: a mail failure is reported through the response, not thrown. */
     private boolean sendInvitation(User user, String employeeName) {
@@ -168,6 +202,7 @@ public class EmployeeOnboardingServiceImpl implements EmployeeOnboardingService 
                 .department(e.getDepartment())
                 .designation(e.getDesignation())
                 .salary(e.getSalary())
+                .joiningDate(e.getJoiningDate())
                 .hasAccount(hasAccount)
                 .invitationPending(invitationPending)
                 .build();

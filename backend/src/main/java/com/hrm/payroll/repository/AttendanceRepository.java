@@ -50,6 +50,21 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
             @Param("month")      int month
     );
 
+    // Dates marked ABSENT in a range — payroll deducts the working days among them
+    @Query("""
+            SELECT a.attendanceDate FROM Attendance a
+            WHERE a.employee.id = :employeeId
+              AND a.status = com.hrm.payroll.enums.AttendanceStatus.ABSENT
+              AND a.attendanceDate >= :from
+              AND a.attendanceDate <= :to
+            ORDER BY a.attendanceDate ASC
+            """)
+    List<LocalDate> findAbsentDates(
+            @Param("employeeId") Long employeeId,
+            @Param("from")       LocalDate from,
+            @Param("to")         LocalDate to
+    );
+
     // Sums hours worked for an employee in a given month
     @Query("""
             SELECT COALESCE(SUM(a.hoursWorked), 0.0) FROM Attendance a

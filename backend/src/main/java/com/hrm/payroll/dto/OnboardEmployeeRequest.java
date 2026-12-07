@@ -5,6 +5,7 @@ import jakarta.validation.constraints.*;
 import lombok.*;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 /**
  * Adds an employee and, optionally, a login account for them in one step.
@@ -34,6 +35,9 @@ public class OnboardEmployeeRequest {
 
     @Positive(message = "Salary must be positive")
     private BigDecimal salary;
+
+    /** First day of employment. Defaults to today. */
+    private LocalDate joiningDate;
 
     /** When true, a login account is created and an invitation email is sent. */
     private boolean createAccount;
