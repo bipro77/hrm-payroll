@@ -41,6 +41,7 @@ public class PayrollResponse {
     private Integer    workingDays;
     private BigDecimal presentDays;
     private BigDecimal unpaidLeaveDays;
+    private BigDecimal absentDays;
 
     // ── Earnings ──────────────────────────────────────────────────────────────
     private BigDecimal basicSalary;
@@ -54,6 +55,7 @@ public class PayrollResponse {
     private BigDecimal professionalTax;
     private BigDecimal incomeTax;
     private BigDecimal unpaidLeaveDeduction;
+    private BigDecimal absentDeduction;
     private BigDecimal totalDeductions;
 
     // ── Net pay ───────────────────────────────────────────────────────────────

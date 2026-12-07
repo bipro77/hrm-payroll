@@ -5,6 +5,7 @@ import jakarta.validation.constraints.*;
 import lombok.*;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 /**
  * DTO for transferring Employee data.
@@ -40,6 +41,9 @@ public class EmployeeDto {
 
     @Positive(message = "Salary must be positive")
     private BigDecimal salary;
+
+    /** First day of employment. Optional on create (defaults to today). */
+    private LocalDate joiningDate;
 
     /** Response only: whether a login account is linked to this employee. */
     private Boolean hasAccount;

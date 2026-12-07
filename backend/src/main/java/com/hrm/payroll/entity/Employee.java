@@ -7,6 +7,7 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
@@ -82,6 +83,13 @@ public class Employee {
     @JsonIgnore
     @OneToOne(mappedBy = "employee", fetch = FetchType.LAZY)
     private User user;
+
+    /**
+     * First day of employment. Days before it are never marked absent.
+     * Defaults to the day the record is created when HR does not give one.
+     */
+    @Column(name = "joining_date")
+    private LocalDate joiningDate;
 
     @CreationTimestamp
     private LocalDateTime createdAt;

@@ -15,6 +15,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -42,6 +43,7 @@ public class EmployeeServiceImpl implements EmployeeService {
                 .department(dto.getDepartment())
                 .designation(dto.getDesignation())
                 .salary(dto.getSalary())
+                .joiningDate(dto.getJoiningDate() != null ? dto.getJoiningDate() : LocalDate.now())
                 .build();
 
         Employee saved = employeeRepository.save(employee);
@@ -130,6 +132,7 @@ public class EmployeeServiceImpl implements EmployeeService {
                 .department(employee.getDepartment())
                 .designation(employee.getDesignation())
                 .salary(employee.getSalary())
+                .joiningDate(employee.getJoiningDate())
                 .build();
     }
 
@@ -139,5 +142,8 @@ public class EmployeeServiceImpl implements EmployeeService {
         employee.setDepartment(dto.getDepartment());
         employee.setDesignation(dto.getDesignation());
         employee.setSalary(dto.getSalary());
+        if (dto.getJoiningDate() != null) {
+            employee.setJoiningDate(dto.getJoiningDate());
+        }
     }
 }

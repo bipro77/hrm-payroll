@@ -63,6 +63,7 @@ interface PayrollDetail {
   workingDays: number;
   presentDays: number;
   unpaidLeaveDays: number;
+  absentDays?: number;
   basicSalary: number;
   hra: number;
   transportAllowance: number;
@@ -72,6 +73,7 @@ interface PayrollDetail {
   professionalTax: number;
   incomeTax: number;
   unpaidLeaveDeduction: number;
+  absentDeduction?: number;
   totalDeductions: number;
   netSalary: number;
   status: PayrollStatus;
@@ -767,22 +769,28 @@ export default function PayrollPage() {
 
               {/* Attendance summary */}
               <CRow className="mb-3 text-center">
-                <CCol xs={4}>
+                <CCol xs={6} sm={3} className="mb-2">
                   <div className="border rounded p-2">
                     <div className="fs-5 fw-bold">{detail.workingDays}</div>
                     <small className="text-muted">Working Days</small>
                   </div>
                 </CCol>
-                <CCol xs={4}>
+                <CCol xs={6} sm={3} className="mb-2">
                   <div className="border rounded p-2">
                     <div className="fs-5 fw-bold">{detail.presentDays}</div>
                     <small className="text-muted">Present Days</small>
                   </div>
                 </CCol>
-                <CCol xs={4}>
+                <CCol xs={6} sm={3} className="mb-2">
                   <div className="border rounded p-2">
                     <div className="fs-5 fw-bold text-danger">{detail.unpaidLeaveDays}</div>
                     <small className="text-muted">Unpaid Leave</small>
+                  </div>
+                </CCol>
+                <CCol xs={6} sm={3} className="mb-2">
+                  <div className="border rounded p-2">
+                    <div className="fs-5 fw-bold text-danger">{detail.absentDays ?? 0}</div>
+                    <small className="text-muted">Absent Days</small>
                   </div>
                 </CCol>
               </CRow>
@@ -840,6 +848,10 @@ export default function PayrollPage() {
                         <CTableRow>
                           <CTableDataCell>Unpaid Leave</CTableDataCell>
                           <CTableDataCell className="text-end">{fmt(detail.unpaidLeaveDeduction)}</CTableDataCell>
+                        </CTableRow>
+                        <CTableRow>
+                          <CTableDataCell>Absent Days</CTableDataCell>
+                          <CTableDataCell className="text-end">{fmt(detail.absentDeduction ?? 0)}</CTableDataCell>
                         </CTableRow>
                         <CTableRow className="fw-bold border-top">
                           <CTableDataCell>Total Deductions</CTableDataCell>

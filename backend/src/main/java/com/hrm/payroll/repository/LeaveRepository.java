@@ -57,6 +57,15 @@ public interface LeaveRepository extends JpaRepository<Leave, Long> {
             @Param("lastDay")    LocalDate lastDay
     );
 
+    /** Ids of employees with approved leave (of any type) covering the given day. */
+    @Query("""
+            SELECT DISTINCT l.employee.id FROM Leave l
+            WHERE l.status = com.hrm.payroll.enums.LeaveStatus.APPROVED
+              AND l.startDate <= :date
+              AND l.endDate   >= :date
+            """)
+    List<Long> findEmployeeIdsOnApprovedLeave(@Param("date") LocalDate date);
+
     /**
      * Fetches approved UNPAID leave records that overlap with the given date range.
      *
