@@ -240,6 +240,7 @@ Payroll rates can also be set with environment variables, for example `PAYROLL_R
 |---|---|---|---|---|
 | `dev` | Local PostgreSQL | localhost | `update` | Demo employee seed |
 | `prod` | `hrm-db` container | `redis` container | Flyway migrates, then `validate` | Secure cookies by default |
+| `demo` | used with another profile | | | Invented data and read-only accounts, see Public demo |
 
 ---
 
@@ -258,6 +259,25 @@ This starts:
 - The frontend on port **80**, with nginx proxying `/api` to the backend
 
 The backend is not published to the host; it is reached only through nginx. PostgreSQL and Redis are not published to the host in this file. The development compose file does publish them for local use.
+
+### Public demo
+
+A visitor can look around with one click and cannot change anything. Use it only on an installation that holds **no real data**. Add to `.env`:
+
+```bash
+SPRING_PROFILES_ACTIVE=prod,demo
+DEMO_PASSWORD=choose-at-least-8-characters
+VITE_DEMO_MODE=true
+VITE_DEMO_PASSWORD=the-same-value-as-DEMO_PASSWORD
+```
+
+Then `docker compose up -d --build`.
+
+- On first start five invented employees are created with attendance, leave and payslips, plus the accounts `demo.hr` (HR manager) and `demo.employee`.
+- The login page shows **Try as HR** and **Try as Employee**.
+- The backend rejects every `POST`, `PUT`, `PATCH` and `DELETE` from these accounts with `403` (signing in and out still work), and "forgot password" sends nothing for them. An administrator account listed as a demo account stops the application at startup.
+- The demo password is visible in the built website. That is intended, because the accounts cannot write. Never reuse it anywhere else.
+- The nightly auto-absent job is switched off, so the demo data stays as seeded.
 
 ---
 

@@ -135,4 +135,26 @@ describe("LoginPage", () => {
     expect(await screen.findByText("Forgot password page")).toBeInTheDocument();
   });
 
+  it("offers no demo buttons in a normal build", () => {
+    vi.stubEnv("VITE_DEMO_MODE", "false");
+    renderLogin();
+    expect(screen.queryByRole("button", { name: "Try as HR" })).not.toBeInTheDocument();
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    ["Try as HR", "demo.hr"],
+    ["Try as Employee", "demo.employee"],
+  ])("signs in with one click: %s", async (button, username) => {
+    vi.stubEnv("VITE_DEMO_MODE", "true");
+    vi.stubEnv("VITE_DEMO_PASSWORD", "secret-demo");
+    auth.login.mockResolvedValue({});
+    renderLogin();
+
+    await userEvent.setup().click(screen.getByRole("button", { name: button }));
+
+    expect(auth.login).toHaveBeenCalledWith({ username, password: "secret-demo" });
+    expect(await screen.findByText("Dashboard page")).toBeInTheDocument();
+    vi.unstubAllEnvs();
+  });
 });
