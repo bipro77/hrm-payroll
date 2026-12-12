@@ -1,6 +1,7 @@
 package com.hrm.payroll.config;
 
 import com.hrm.payroll.entity.Role;
+import com.hrm.payroll.security.DemoReadOnlyFilter;
 import com.hrm.payroll.security.JwtAuthFilter;
 import com.hrm.payroll.service.impl.CustomUserDetailsService;
 import jakarta.servlet.http.HttpServletResponse;
@@ -36,6 +37,7 @@ import java.util.List;
 public class SecurityConfig {
 
     private final JwtAuthFilter jwtAuthFilter;
+    private final DemoReadOnlyFilter demoReadOnlyFilter;
     private final CustomUserDetailsService userDetailsService;
 
     @Value("${cors.allowed-origins:http://localhost:3000,http://localhost:5173}")
@@ -88,7 +90,8 @@ public class SecurityConfig {
 
                         .anyRequest().authenticated()
                 )
-                .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(demoReadOnlyFilter, JwtAuthFilter.class);
 
         return http.build();
     }
