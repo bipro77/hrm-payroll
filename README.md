@@ -217,7 +217,7 @@ The backend loads an optional `.env` file from the project root through `spring.
 | `attendance.auto-absent.zone` | server time zone | Time zone for the schedule, for example `Asia/Dhaka` (`ATTENDANCE_AUTO_ABSENT_ZONE`) |
 | `attendance.auto-absent.catch-up-days` | `7` | Days re-checked at startup (`ATTENDANCE_AUTO_ABSENT_CATCH_UP_DAYS`) |
 | `auth.invitation.expiration-ms` | `172800000` (48 h) | How long the "choose your password" link in an account invitation works |
-| `auth.trusted-proxy-ips` | empty | Reverse-proxy IPs allowed to set `X-Forwarded-For`. Set this in production. |
+| `auth.trusted-proxy-ips` | empty | Extra proxy IPs allowed to set `X-Forwarded-For`. Normally left empty: `server.forward-headers-strategy=native` already takes the client address and scheme from proxies on a private network, such as the bundled nginx. |
 | `spring.jpa.hibernate.ddl-auto` | `update` (dev), `validate` (prod) | Production never changes the schema automatically. Flyway applies migrations from `db/migration`. |
 | `payroll.rates.house-rent-allowance` | `0.40` | Fraction of basic salary |
 | `payroll.rates.transport-allowance` | `0.10` | Fraction of basic salary |
@@ -403,6 +403,22 @@ Current tests:
 
 The integration tests use [Testcontainers](https://testcontainers.com), so **Docker must be running**. They start their own PostgreSQL and Redis, never read your `.env`, and need no manual database. Without Docker they are skipped, not failed. The first run downloads the container images. CI must provide Docker.
 
+### Frontend tests
+
+```bash
+cd frontend
+npm test            # one run, as CI does
+npm run test:watch  # re-runs on every save
+```
+
+The frontend uses [Vitest](https://vitest.dev) and React Testing Library. The tests run in a simulated browser and never call the real backend: the API client is replaced by a stand-in.
+
+- `api/errors.test.ts`: the server's own message is shown, an unreachable server and gateway errors (502, 503, 504) are reported as such, other errors use the page's wording
+- `auth/authStorage.test.ts`: the access token stays in memory and never reaches localStorage, only non-sensitive session details are stored, expired or corrupted sessions are dropped, logout clears everything
+- `routes/ProtectedRoute.test.tsx`: signed-out visitors go to the login page, users without the required role go to the dashboard
+- `views/auth/LoginPage.test.tsx`: form validation, trimmed credentials, return to the page the user wanted, wrong password, unreachable server and timeout messages
+- `views/employees/EmployeePage.test.tsx`: login badges, Create account and resend buttons only where they apply, role choices for each signed-in role, add, edit and delete flows, and the server's error messages
+
 Coverage is still low. Attendance and the security filters need more tests (see the roadmap).
 
 ---
@@ -465,7 +481,7 @@ GitHub Actions (`.github/workflows/ci.yml`) checks every push to `dev` and `main
 | Job | What it runs |
 |---|---|
 | Backend tests | `./mvnw verify` on Java 21: all unit tests and the Testcontainers integration tests (real PostgreSQL 16 and Redis) |
-| Frontend checks | `npm ci`, `npm run lint` (fails on errors), `npm run build` (type-check and bundle) on Node 20 |
+| Frontend checks | `npm ci`, `npm run lint` (fails on errors), `npm test` (unit tests), `npm run build` (type-check and bundle) on Node 20 |
 | Docker build | Builds both production images without pushing them |
 | CI gate | Passes only if the three jobs above all passed |
 
@@ -475,7 +491,7 @@ To run the same checks locally:
 
 ```bash
 cd backend && ./mvnw verify                       # needs Docker running
-cd frontend && npm ci && npm run lint && npm run build
+cd frontend && npm ci && npm run lint && npm test && npm run build
 ```
 
 **Make CI block bad changes.** A workflow only reports. To stop a failing change reaching `main`, turn on branch protection in GitHub (Settings, then Rules, then Rulesets, or Branches): require a pull request before merging, require the status check **CI gate** to pass, and require the branch to be up to date. Without this, CI still runs but cannot stop a merge.
