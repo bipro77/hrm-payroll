@@ -10,6 +10,7 @@ import {
 } from "@coreui/react";
 import { getRole } from "../auth/authStorage";
 import { MANAGER_ROLES } from "../auth/types";
+import Logo from "../components/Logo";
 
 interface AppSidebarProps {
   visible: boolean;
@@ -50,7 +51,12 @@ const AppSidebar = ({ visible, onVisibleChange }: AppSidebarProps) => {
       onVisibleChange={onVisibleChange}
     >
       <CSidebarHeader className="border-bottom">
-        <CSidebarBrand as={NavLink} to="/dashboard" className="text-decoration-none">
+        <CSidebarBrand
+          as={NavLink}
+          to="/dashboard"
+          className="d-flex align-items-center gap-2 text-decoration-none"
+        >
+          <Logo size={28} inverse />
           PayCore
         </CSidebarBrand>
       </CSidebarHeader>

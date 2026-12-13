@@ -16,6 +16,7 @@ import {
 } from "@coreui/react";
 import { isAxiosError } from "axios";
 import { getApiErrorMessage } from "../../api/errors";
+import Logo from "../../components/Logo";
 import { login } from "../../auth/authService";
 import { DEMO_ACCOUNTS, demoPassword, isDemoMode } from "../../auth/demo";
 
@@ -108,7 +109,10 @@ export default function LoginPage() {
             <CCard className="border-0 shadow-sm">
               <CCardBody className="p-4">
                 <div className="mb-4">
-                  <h1 className="h3 mb-1">PayCore</h1>
+                  <h1 className="h3 mb-1 d-flex align-items-center gap-2">
+                    <Logo size={36} />
+                    PayCore
+                  </h1>
                   <p className="text-body-secondary mb-0">
                     HR &amp; payroll management: employees, attendance, leave and payslips.
                   </p>
