@@ -2,7 +2,8 @@ name: CI
 
 # Checks every change before it can be trusted: backend tests (including the integration
 # tests that run against real PostgreSQL and Redis), frontend lint, type-check and build, and
-# the Docker images. Nothing here touches a live system or needs a secret.
+# the Docker images. Only the last job, deploy, touches the live server and uses secrets, and it
+# runs only for a push to main after every check has passed.
 
 on:
   push:
@@ -131,3 +132,27 @@ jobs:
               exit 1
             fi
           done
+
+  # Runs ~/deploy.sh on the server. The deploy key is restricted on the server to that one
+  # script, so this job cannot run any other command there.
+  deploy:
+    name: Deploy to server
+    needs: ci-gate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - name: Run the deploy script over SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -p 2222 -o BatchMode=yes bipro@141.147.162.41
