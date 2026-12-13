@@ -139,6 +139,15 @@ describe("LoginPage", () => {
     vi.stubEnv("VITE_DEMO_MODE", "false");
     renderLogin();
     expect(screen.queryByRole("button", { name: "Try as HR" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Do not enter a real password/)).not.toBeInTheDocument();
+    vi.unstubAllEnvs();
+  });
+
+  it("warns demo visitors not to type a real password", () => {
+    vi.stubEnv("VITE_DEMO_MODE", "true");
+    vi.stubEnv("VITE_DEMO_PASSWORD", "secret-demo");
+    renderLogin();
+    expect(screen.getByText(/Do not enter a real password/)).toBeInTheDocument();
     vi.unstubAllEnvs();
   });
 

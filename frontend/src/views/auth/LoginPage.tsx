@@ -210,7 +210,10 @@ export default function LoginPage() {
                   </CButton>
 
                   {isDemoMode() && (
-                    <div className="text-center small text-body-secondary mt-3">Explore the live demo</div>
+                    <div className="text-center small text-body-secondary mt-3">
+                      <div>Portfolio demo with fictional data. Do not enter a real password.</div>
+                      <div className="mt-2">Explore the live demo</div>
+                    </div>
                   )}
                   {isDemoMode() && (
                     <div className="d-flex gap-2 mt-2">
