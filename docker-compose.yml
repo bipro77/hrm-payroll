@@ -39,7 +39,9 @@ services:
       - backend-net
       - frontend-net
     environment:
-      SPRING_PROFILES_ACTIVE: prod
+      # "prod,demo" turns this installation into a read-only public demo (see README).
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
       # Check-in/out times and "today" use the JVM default zone. Set APP_TIMEZONE in .env to change it.
       TZ: ${APP_TIMEZONE:-Asia/Dhaka}
 
@@ -71,6 +73,9 @@ services:
   frontend:
     build:
       context: ./frontend
+      args:
+        VITE_DEMO_MODE: ${VITE_DEMO_MODE:-false}
+        VITE_DEMO_PASSWORD: ${VITE_DEMO_PASSWORD:-}
     container_name: hrm-frontend
     restart: always
     ports:

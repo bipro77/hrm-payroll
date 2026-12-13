@@ -17,6 +17,7 @@ import {
 import { isAxiosError } from "axios";
 import { getApiErrorMessage } from "../../api/errors";
 import { login } from "../../auth/authService";
+import { DEMO_ACCOUNTS, demoPassword, isDemoMode } from "../../auth/demo";
 
 interface LocationState {
   from?: { pathname?: string };
@@ -74,11 +75,17 @@ export default function LoginPage() {
       return;
     }
 
+    await signIn(username.trim(), password);
+  };
+
+  const signIn = async (name: string, secret: string) => {
+    setError("");
+
     try {
       setLoading(true);
       await login({
-        username: username.trim(),
-        password,
+        username: name,
+        password: secret,
       });
       navigate(redirectTo, { replace: true });
     } catch (err) {
@@ -171,6 +178,24 @@ export default function LoginPage() {
                       "Sign in"
                     )}
                   </CButton>
+
+                  {isDemoMode() && (
+                    <div className="d-flex gap-2 mt-3">
+                      {DEMO_ACCOUNTS.map((account) => (
+                        <CButton
+                          key={account.username}
+                          color="secondary"
+                          variant="outline"
+                          className="flex-fill"
+                          type="button"
+                          disabled={loading}
+                          onClick={() => signIn(account.username, demoPassword())}
+                        >
+                          {account.label}
+                        </CButton>
+                      ))}
+                    </div>
+                  )}
 
                   <div className="mt-3 text-center">
                     <Link to="/forgot-password" className="text-decoration-none small text-body-secondary">

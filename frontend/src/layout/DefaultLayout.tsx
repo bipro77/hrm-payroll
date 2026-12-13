@@ -4,6 +4,7 @@ import { Outlet } from "react-router-dom";
 import AppSidebar from "./AppSidebar";
 import AppHeader from "./AppHeader";
 import AppFooter from "./AppFooter";
+import DemoBanner from "./DemoBanner";
 import "./layout.css";
 
 const DefaultLayout = () => {
@@ -17,6 +18,7 @@ const DefaultLayout = () => {
         <AppHeader onSidebarToggle={() => setSidebarVisible((visible) => !visible)} />
 
         <main className="app-body flex-grow-1 px-3 px-lg-4">
+          <DemoBanner />
           <Outlet />
         </main>
 

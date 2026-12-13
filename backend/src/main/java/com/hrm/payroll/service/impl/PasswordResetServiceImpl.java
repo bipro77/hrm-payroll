@@ -7,6 +7,7 @@ import com.hrm.payroll.entity.User;
 import com.hrm.payroll.exception.AuthenticationFailedException;
 import com.hrm.payroll.repository.PasswordResetTokenRepository;
 import com.hrm.payroll.repository.UserRepository;
+import com.hrm.payroll.security.DemoAccounts;
 import com.hrm.payroll.service.EmailService;
 import com.hrm.payroll.service.PasswordResetService;
 import com.hrm.payroll.service.RefreshTokenService;
@@ -31,6 +32,7 @@ public class PasswordResetServiceImpl implements PasswordResetService {
     private final RefreshTokenService refreshTokenService;
     private final EmailService emailService;
     private final PasswordEncoder passwordEncoder;
+    private final DemoAccounts demoAccounts;
 
     @Value("${auth.password-reset.expiration-ms:3600000}")
     private long expirationMs;
@@ -48,6 +50,10 @@ public class PasswordResetServiceImpl implements PasswordResetService {
             // Silently return — never reveal whether the email exists
             log.debug("Password reset requested for unknown email: {}", email);
             return;
+        }
+
+        if (demoAccounts.isReadOnly(user.getUsername())) {
+            return; // a shared demo password must not be changeable
         }
 
         // Invalidate any previous unused tokens for this user
