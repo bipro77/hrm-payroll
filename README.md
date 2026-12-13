@@ -277,7 +277,7 @@ Then `docker compose up -d --build`.
 - The login page shows **Try as HR** and **Try as Employee**.
 - The backend rejects every `POST`, `PUT`, `PATCH` and `DELETE` from these accounts with `403` (signing in and out still work), and "forgot password" sends nothing for them. An administrator account listed as a demo account stops the application at startup.
 - The demo password is visible in the built website. That is intended, because the accounts cannot write. Never reuse it anywhere else.
-- The nightly auto-absent job is switched off, so the demo data stays as seeded.
+- The nightly auto-absent job is switched off. Instead, attendance and payslips for the invented employees are topped up at startup and every night.
 
 ---
 
