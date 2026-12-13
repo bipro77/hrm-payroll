@@ -9,15 +9,12 @@ import {
   CSidebarNav,
 } from "@coreui/react";
 import { getRole } from "../auth/authStorage";
-import type { Role } from "../auth/types";
+import { MANAGER_ROLES } from "../auth/types";
 
 interface AppSidebarProps {
   visible: boolean;
   onVisibleChange: (visible: boolean) => void;
 }
-
-/** Roles that can manage employees, attendance, payroll, and leaves */
-const MANAGER_ROLES: Role[] = ["SUPER_ADMIN", "ADMIN", "HR_MANAGER"];
 
 /**
  * Sidebar nav item using React Router NavLink directly.

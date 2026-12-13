@@ -1,5 +1,8 @@
 export type Role = "SUPER_ADMIN" | "ADMIN" | "HR_MANAGER" | "EMPLOYEE";
 
+/** Roles that can manage employees, attendance, payroll and leaves. */
+export const MANAGER_ROLES: Role[] = ["SUPER_ADMIN", "ADMIN", "HR_MANAGER"];
+
 export interface LoginRequest {
   username: string;
   password: string;
