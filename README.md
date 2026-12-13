@@ -496,7 +496,7 @@ These are known gaps in the current code. They are listed here so that deployers
 
 ### Continuous integration
 
-GitHub Actions (`.github/workflows/ci.yml`) checks every push to `dev` and `main` and every pull request into either branch. It runs on GitHub's servers, on a clean temporary machine. It never touches a live system and needs no secrets.
+GitHub Actions (`.github/workflows/ci.yml`) checks every push to `dev` and `main` and every pull request into either branch. The checks run on GitHub's servers, on a clean temporary machine, and need no secrets. Only a push to `main` goes on to update the live server, see Continuous deployment.
 
 | Job | What it runs |
 |---|---|
@@ -515,6 +515,19 @@ cd frontend && npm ci && npm run lint && npm test && npm run build
 ```
 
 **Make CI block bad changes.** A workflow only reports. To stop a failing change reaching `main`, turn on branch protection in GitHub (Settings, then Rules, then Rulesets, or Branches): require a pull request before merging, require the status check **CI gate** to pass, and require the branch to be up to date. Without this, CI still runs but cannot stop a merge.
+
+### Continuous deployment
+
+Merging into `main` releases to the live server. After **CI gate** passes on a push to `main`, the **Deploy to server** job connects over SSH and runs `deploy.sh` on the server. The script fast-forwards the server's clone to `origin/main`, rebuilds the containers with `docker compose up -d --build`, and waits up to about five minutes for the API to answer. If it never does, the job fails.
+
+The server needs a one-time setup that is not part of this repository:
+
+- A clone of the repository with its own `.env` file (see Running with Docker).
+- A `deploy.sh` script in the deploy user's home directory.
+- A dedicated SSH key pair for GitHub. Its public half goes in the server's `authorized_keys` with `restrict,command="..."`, so the key can run that script and nothing else.
+- Two secrets in the GitHub `production` environment: `DEPLOY_SSH_KEY` (the private half) and `DEPLOY_KNOWN_HOSTS` (the server's host key).
+
+The server address, port and user name are set in the job in `ci.yml`, so change them there if you deploy elsewhere. There is no automatic rollback: to undo a release, revert the commit on `main`.
 
 ---
 
