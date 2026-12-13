@@ -26,6 +26,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.io.IOException;
 import java.time.YearMonth;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -164,6 +165,30 @@ class DemoModeIntegrationTest extends FullStackTestBase {
         assertThat(pdf(someoneElses.getId(), employee).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(pdf(999_999L, employee).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(pdf(someoneElses.getId(), null).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void theDashboardSummaryIsForHrOnly() {
+        ResponseEntity<Map> summary = call(HttpMethod.GET, "/api/dashboard/summary",
+                token(DemoDataSeeder.HR_USERNAME, PASSWORD));
+
+        assertThat(summary.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat((List<?>) summary.getBody().get("attendance")).hasSize(7);
+        assertThat((List<?>) summary.getBody().get("payroll")).hasSize(6);
+        assertThat(call(HttpMethod.GET, "/api/dashboard/summary",
+                token(DemoDataSeeder.EMPLOYEE_USERNAME, PASSWORD)).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void employeesCanBeSearched() {
+        String hr = token(DemoDataSeeder.HR_USERNAME, PASSWORD);
+
+        assertThat(call(HttpMethod.GET, "/api/employees?search=ARIF", hr).getBody().get("totalElements"))
+                .isEqualTo(1);
+        // A wildcard is text, not a pattern.
+        assertThat(call(HttpMethod.GET, "/api/employees?search=%25", hr).getBody().get("totalElements"))
+                .isEqualTo(0);
     }
 
     @Test

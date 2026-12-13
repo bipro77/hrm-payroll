@@ -361,6 +361,12 @@ The trail is read-only through the API. There is no endpoint to change or delete
 | PUT | `/{id}/reject` | HR_MANAGER+ | Reject |
 | PUT | `/{id}/cancel` | Owner, or HR_MANAGER+ | The owner can cancel a pending request, or an approved one that has not started. HR_MANAGER+ can cancel anyone else's pending or approved leave. Every cancellation is audited and returns the days to the balance. |
 
+### Dashboard (`/api/dashboard`)
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| GET | `/summary` | HR Manager and above | Attendance for 7 days and net payroll for 6 months |
+
 ### Payroll (`/api/payroll`)
 
 | Method | Path | Access | Description |

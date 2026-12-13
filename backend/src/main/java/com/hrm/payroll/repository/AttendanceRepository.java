@@ -115,4 +115,14 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
                                com.hrm.payroll.enums.AttendanceStatus.HALF_DAY)
             """)
     long countPresentOn(@Param("date") LocalDate date);
+
+    // Present (full or half day) per date, for the dashboard chart
+    @Query("""
+            SELECT a.attendanceDate, COUNT(a) FROM Attendance a
+            WHERE a.attendanceDate BETWEEN :from AND :to
+              AND a.status IN (com.hrm.payroll.enums.AttendanceStatus.PRESENT,
+                               com.hrm.payroll.enums.AttendanceStatus.HALF_DAY)
+            GROUP BY a.attendanceDate
+            """)
+    List<Object[]> countPresentByDate(@Param("from") LocalDate from, @Param("to") LocalDate to);
 }

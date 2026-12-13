@@ -114,12 +114,13 @@ public class EmployeeController {
     public PagedResponse<EmployeeDto> getEmployees(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "5") int size,
-            @RequestParam(defaultValue = "id") String sortBy) {
+            @RequestParam(defaultValue = "id") String sortBy,
+            @RequestParam(required = false) String search) {
 
         Pageable pageable = PageRequest.of(page, size, Sort.by(sortBy));
 
         Page<EmployeeDto> employeePage =
-                employeeService.getAllEmployees(pageable);
+                employeeService.getAllEmployees(search, pageable);
 
         // The list includes salaries, and this endpoint is HR-only.
         auditService.recordRead(AuditAction.EMPLOYEE_LIST_VIEWED, "EMPLOYEE", null,

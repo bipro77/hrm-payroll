@@ -63,4 +63,12 @@ public interface PayrollRepository extends JpaRepository<Payroll, Long> {
             @Param("status") PayrollStatus status,
             Pageable pageable
     );
+
+    /** Year, month and total net pay. A period is year * 12 + month, so it compares across years. */
+    @Query("""
+            SELECT p.year, p.month, SUM(p.netSalary) FROM Payroll p
+            WHERE p.year * 12 + p.month BETWEEN :from AND :to
+            GROUP BY p.year, p.month
+            """)
+    java.util.List<Object[]> sumNetByMonth(@Param("from") int from, @Param("to") int to);
 }

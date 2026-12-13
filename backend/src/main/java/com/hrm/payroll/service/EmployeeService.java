@@ -8,7 +8,8 @@ public interface EmployeeService {
 
     EmployeeDto createEmployee(EmployeeDto dto);
 
-    Page<EmployeeDto> getAllEmployees(Pageable pageable); //
+    /** All employees, or those matching the search text when one is given. */
+    Page<EmployeeDto> getAllEmployees(String search, Pageable pageable);
 
     EmployeeDto getEmployeeById(Long id);
 
