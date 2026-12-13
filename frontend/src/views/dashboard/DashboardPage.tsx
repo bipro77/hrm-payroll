@@ -227,32 +227,34 @@ const DashboardPage = () => {
                     No leave requests found.
                   </p>
                 ) : (
-                  <table className="table table-hover mb-0">
-                    <thead className="table-light">
-                      <tr>
-                        <th className="ps-4">Employee</th>
-                        <th>Type</th>
-                        <th>From</th>
-                        <th>To</th>
-                        <th>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {recentLeaves.map((leave) => (
-                        <tr key={leave.id}>
-                          <td className="ps-4 fw-medium">{leave.employeeName}</td>
-                          <td className="text-body-secondary">{leave.leaveType}</td>
-                          <td className="text-body-secondary">{formatDate(leave.startDate)}</td>
-                          <td className="text-body-secondary">{formatDate(leave.endDate)}</td>
-                          <td>
-                            <CBadge color={STATUS_COLORS[leave.status]}>
-                              {leave.status}
-                            </CBadge>
-                          </td>
+                  <div className="table-responsive">
+                    <table className="table table-hover mb-0">
+                      <thead className="table-light">
+                        <tr>
+                          <th className="ps-4">Employee</th>
+                          <th>Type</th>
+                          <th>From</th>
+                          <th>To</th>
+                          <th>Status</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {recentLeaves.map((leave) => (
+                          <tr key={leave.id}>
+                            <td className="ps-4 fw-medium">{leave.employeeName}</td>
+                            <td className="text-body-secondary">{leave.leaveType}</td>
+                            <td className="text-body-secondary">{formatDate(leave.startDate)}</td>
+                            <td className="text-body-secondary">{formatDate(leave.endDate)}</td>
+                            <td>
+                              <CBadge color={STATUS_COLORS[leave.status]}>
+                                {leave.status}
+                              </CBadge>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 )}
               </CCardBody>
             </CCard>

@@ -12,6 +12,8 @@ import {
   CNavItem,
   CNavLink,
 } from "@coreui/react";
+import { cilMenu } from "@coreui/icons";
+import CIcon from "@coreui/icons-react";
 import { logout } from "../auth/authService";
 import { getAuthSession } from "../auth/authStorage";
 import { MANAGER_ROLES, type Role } from "../auth/types";
@@ -52,7 +54,7 @@ const AppHeader = ({ onSidebarToggle }: AppHeaderProps) => {
           aria-label="Toggle sidebar"
           onClick={onSidebarToggle}
         >
-          <span className="navbar-toggler-icon" />
+          <CIcon icon={cilMenu} size="lg" />
         </CHeaderToggler>
 
         <CHeaderNav>
