@@ -109,7 +109,9 @@ export default function LoginPage() {
               <CCardBody className="p-4">
                 <div className="mb-4">
                   <h1 className="h3 mb-1">PayCore</h1>
-                  <p className="text-body-secondary mb-0">Sign in to continue</p>
+                  <p className="text-body-secondary mb-0">
+                    HR &amp; payroll management: employees, attendance, leave and payslips.
+                  </p>
                 </div>
 
                 {locationState?.message && (
@@ -201,6 +203,12 @@ export default function LoginPage() {
                     <Link to="/forgot-password" className="text-decoration-none small text-body-secondary">
                       Forgot password?
                     </Link>
+                  </div>
+                  <div className="mt-3 pt-3 border-top text-center small text-body-secondary">
+                    <div>Spring Boot · React · PostgreSQL · Redis · Docker</div>
+                    <div className="mt-1">
+                      Built by Biprojit Mondal · <Link to="/about">About this project</Link>
+                    </div>
                   </div>
                 </CForm>
               </CCardBody>

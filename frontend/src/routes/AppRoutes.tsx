@@ -15,6 +15,7 @@ import MyLeavesPage     from "../views/leaves/MyLeavesPage";
 import PayrollPage      from "../views/payroll/PayrollPage";
 import MyPayslipsPage   from "../views/payroll/MyPayslipsPage";
 import AuditLogPage     from "../views/audit/AuditLogPage";
+import AboutPage        from "../views/about/AboutPage";
 
 // Layout & guards
 import DefaultLayout  from "../layout/DefaultLayout";
@@ -28,6 +29,7 @@ const AppRoutes = () => {
       <Route path="/login"          element={<LoginPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password"  element={<ResetPasswordPage />} />
+      <Route path="/about"           element={<AboutPage />} />
 
       {/* ── Protected routes (require login) ───────────────────── */}
       <Route

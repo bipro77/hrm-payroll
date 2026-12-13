@@ -92,6 +92,7 @@ const AppSidebar = ({ visible, onVisibleChange }: AppSidebarProps) => {
         <SidebarLink to="/my-leaves">🏖️ My Leaves</SidebarLink>
         <SidebarLink to="/my-payslips">🧾 My Payslips</SidebarLink>
         <SidebarLink to="/change-password">🔑 Change Password</SidebarLink>
+        <SidebarLink to="/about">ℹ️ About</SidebarLink>
 
       </CSidebarNav>
     </CSidebar>
