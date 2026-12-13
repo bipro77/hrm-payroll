@@ -12,6 +12,7 @@ import com.hrm.payroll.enums.AuditAction;
 import com.hrm.payroll.enums.PayrollStatus;
 import com.hrm.payroll.exception.BadRequestException;
 import com.hrm.payroll.exception.DuplicateResourceException;
+import com.hrm.payroll.exception.PayslipNotReleasedException;
 import com.hrm.payroll.exception.ResourceNotFoundException;
 import com.hrm.payroll.repository.AttendanceRepository;
 import com.hrm.payroll.repository.EmployeeRepository;
@@ -35,6 +36,7 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 @Slf4j
 @Service
@@ -58,6 +60,10 @@ public class PayrollServiceImpl implements PayrollService {
 
     // ── Scale for intermediate BigDecimal operations ──────────────────────────
     private static final int SCALE = 2;
+
+    /** Statuses an employee may see. A DRAFT is for HR to review. */
+    private static final Set<PayrollStatus> RELEASED =
+            Set.of(PayrollStatus.FINALIZED, PayrollStatus.PAID);
 
     // =========================================================================
     // GENERATE — SINGLE
@@ -149,8 +155,9 @@ public class PayrollServiceImpl implements PayrollService {
         User user = findUser(username);
         Employee employee = requireEmployee(user);
 
+        // "My payslips" shows released payslips only, whatever the caller's role.
         return payrollRepository
-                .findByEmployee_IdOrderByYearDescMonthDesc(employee.getId(), pageable)
+                .findByEmployee_IdAndStatusInOrderByYearDescMonthDesc(employee.getId(), RELEASED, pageable)
                 .map(this::toSummaryResponse);
     }
 
@@ -183,9 +190,12 @@ public class PayrollServiceImpl implements PayrollService {
                     String.valueOf(employeeId), "payroll history of employee " + employeeId);
         }
 
-        return payrollRepository
-                .findByEmployee_IdOrderByYearDescMonthDesc(employeeId, pageable)
-                .map(this::toSummaryResponse);
+        Page<Payroll> payrolls = user.getRole().isAtLeast(Role.HR_MANAGER)
+                ? payrollRepository.findByEmployee_IdOrderByYearDescMonthDesc(employeeId, pageable)
+                : payrollRepository.findByEmployee_IdAndStatusInOrderByYearDescMonthDesc(
+                        employeeId, RELEASED, pageable);
+
+        return payrolls.map(this::toSummaryResponse);
     }
 
     // =========================================================================
@@ -235,6 +245,10 @@ public class PayrollServiceImpl implements PayrollService {
             Employee self = requireEmployee(user);
             if (!payroll.getEmployee().getId().equals(self.getId())) {
                 throw new AccessDeniedException("You can only view your own payslips");
+            }
+            // A draft has not been checked yet; its figures can still change.
+            if (!RELEASED.contains(payroll.getStatus())) {
+                throw new PayslipNotReleasedException("This payslip has not been finalised yet");
             }
         }
 

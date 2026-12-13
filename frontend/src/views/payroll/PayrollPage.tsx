@@ -30,6 +30,7 @@ import {
 } from "@coreui/react";
 import { CIcon } from "@coreui/icons-react";
 import { cilPencil, cilTrash, cilSearch } from "@coreui/icons";
+import PayslipDownloadButton from "./PayslipDownloadButton";
 
 // ─────────────────────────────────────────────
 // Types
@@ -887,6 +888,9 @@ export default function PayrollPage() {
         </CModalBody>
 
         <CModalFooter>
+          {detail && (
+            <PayslipDownloadButton payslipId={detail.id} month={detail.month} year={detail.year} />
+          )}
           <CButton
             color="secondary"
             variant="outline"

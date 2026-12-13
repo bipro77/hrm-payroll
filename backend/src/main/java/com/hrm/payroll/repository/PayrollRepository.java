@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.Optional;
 
 public interface PayrollRepository extends JpaRepository<Payroll, Long> {
@@ -35,6 +36,10 @@ public interface PayrollRepository extends JpaRepository<Payroll, Long> {
      * Used by the employee self-service endpoint (/my) and HR per-employee view.
      */
     Page<Payroll> findByEmployee_IdOrderByYearDescMonthDesc(Long employeeId, Pageable pageable);
+
+    /** The same list limited to some statuses: what an employee is allowed to see. */
+    Page<Payroll> findByEmployee_IdAndStatusInOrderByYearDescMonthDesc(
+            Long employeeId, Collection<PayrollStatus> statuses, Pageable pageable);
 
     // ── HR/Admin list — all employees ─────────────────────────────────────────
 

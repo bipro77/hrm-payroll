@@ -44,6 +44,13 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.CONFLICT, "DUPLICATE_RESOURCE", ex.getMessage());
     }
 
+    @ExceptionHandler(PayslipNotReleasedException.class)
+    public ResponseEntity<ErrorResponse> handlePayslipNotReleased(
+            PayslipNotReleasedException ex,
+            HttpServletRequest request) {
+        return build(HttpStatus.CONFLICT, "PAYSLIP_NOT_RELEASED", ex.getMessage());
+    }
+
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleNotFound(
             ResourceNotFoundException ex,

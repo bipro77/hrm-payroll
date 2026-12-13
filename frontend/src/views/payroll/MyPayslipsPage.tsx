@@ -24,6 +24,7 @@ import {
 } from "@coreui/react";
 import { CIcon } from "@coreui/icons-react";
 import { cilSearch } from "@coreui/icons";
+import PayslipDownloadButton from "./PayslipDownloadButton";
 
 // ─────────────────────────────────────────────
 // Types
@@ -412,6 +413,9 @@ export default function MyPayslipsPage() {
         </CModalBody>
 
         <CModalFooter>
+          {detail && (
+            <PayslipDownloadButton payslipId={detail.id} month={detail.month} year={detail.year} />
+          )}
           <CButton color="secondary" variant="outline" onClick={closeDetail}>
             Close
           </CButton>
