@@ -14,6 +14,7 @@ import {
   CTableDataCell,
   CButton,
   CFormCheck,
+  CForm,
   CFormInput,
   CFormLabel,
   CFormSelect,
@@ -30,6 +31,8 @@ import { cilPencil, cilTrash, cilEnvelopeClosed, cilUserFollow } from "@coreui/i
 import "./EmployeePage.css";
 import { getRole } from "../../auth/authStorage";
 import type { Role } from "../../auth/types";
+import PersonName from "../../components/Avatar";
+import { formatDate, formatMoney } from "../../utils/format";
 
 interface Employee {
   id: number;
@@ -85,6 +88,9 @@ export default function EmployeePage() {
 
   const assignableRoles = ROLES_BELOW[getRole() ?? "EMPLOYEE"];
 
+  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
+
   const size = 5;
 
   const loadEmployees = () => {
@@ -96,6 +102,7 @@ export default function EmployeePage() {
         page,
         size,
         sortBy: "id",
+        ...(query && { search: query }),
       },
     })
       .then((res) => {
@@ -113,7 +120,7 @@ export default function EmployeePage() {
 
   useEffect(() => {
     loadEmployees();
-  }, [page]);
+  }, [page, query]);
 
   const openEditModal = (employee: Employee) => {
     setSuccess("");
@@ -325,6 +332,28 @@ export default function EmployeePage() {
           {warning && <CAlert color="warning">{warning}</CAlert>}
           {error && <CAlert color="danger">{error}</CAlert>}
 
+          <CForm
+            role="search"
+            className="d-flex gap-2 mb-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setPage(0);
+              setQuery(search.trim());
+            }}
+          >
+            <CFormInput
+              type="search"
+              aria-label="Search employees"
+              placeholder="Search by name, email or department"
+              style={{ maxWidth: 360 }}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+            <CButton type="submit" color="primary" variant="outline">
+              Search
+            </CButton>
+          </CForm>
+
           {loading && <CSpinner color="primary" />}
 
           {!loading && (
@@ -337,7 +366,7 @@ export default function EmployeePage() {
                     <CTableHeaderCell>Email</CTableHeaderCell>
                     <CTableHeaderCell>Department</CTableHeaderCell>
                     <CTableHeaderCell>Designation</CTableHeaderCell>
-                    <CTableHeaderCell>Salary</CTableHeaderCell>
+                    <CTableHeaderCell className="text-end">Salary</CTableHeaderCell>
                     <CTableHeaderCell>Joined</CTableHeaderCell>
                     <CTableHeaderCell>Login</CTableHeaderCell>
                     <CTableHeaderCell>Actions</CTableHeaderCell>
@@ -345,15 +374,22 @@ export default function EmployeePage() {
                 </CTableHead>
 
                 <CTableBody>
+                  {employees.length === 0 && (
+                    <CTableRow>
+                      <CTableDataCell colSpan={9} className="text-center text-body-secondary py-4">
+                        {query ? `No employee matches "${query}".` : "No employees yet."}
+                      </CTableDataCell>
+                    </CTableRow>
+                  )}
                   {employees.map((emp) => (
                     <CTableRow key={emp.id}>
                       <CTableDataCell>{emp.id}</CTableDataCell>
-                      <CTableDataCell>{emp.name}</CTableDataCell>
+                      <CTableDataCell className="text-nowrap"><PersonName name={emp.name} /></CTableDataCell>
                       <CTableDataCell>{emp.email}</CTableDataCell>
                       <CTableDataCell>{emp.department || "-"}</CTableDataCell>
                       <CTableDataCell>{emp.designation || "-"}</CTableDataCell>
-                      <CTableDataCell>{emp.salary ?? "-"}</CTableDataCell>
-                      <CTableDataCell>{emp.joiningDate ?? "-"}</CTableDataCell>
+                      <CTableDataCell className="text-end">{formatMoney(emp.salary, true)}</CTableDataCell>
+                      <CTableDataCell className="text-nowrap">{formatDate(emp.joiningDate)}</CTableDataCell>
                       <CTableDataCell>
                         {!emp.hasAccount && <CBadge color="secondary">No account</CBadge>}
                         {emp.hasAccount && emp.invitationPending && (
@@ -367,7 +403,7 @@ export default function EmployeePage() {
                         <div className="d-flex align-items-center gap-2 flex-nowrap">
                           <CButton
                             size="sm"
-                            color="info"
+                            color="primary"
                             className="employee-action"
                             title="Edit employee"
                             aria-label={`Edit ${emp.name}`}

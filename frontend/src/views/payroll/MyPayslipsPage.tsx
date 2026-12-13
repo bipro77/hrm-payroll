@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import API from "../../api/axios";
 import {
   CAlert,
-  CBadge,
   CButton,
   CCard,
   CCardBody,
@@ -25,6 +24,8 @@ import {
 import { CIcon } from "@coreui/icons-react";
 import { cilSearch } from "@coreui/icons";
 import PayslipDownloadButton from "./PayslipDownloadButton";
+import StatusBadge from "../../components/StatusBadge";
+import { formatMoney } from "../../utils/format";
 
 // ─────────────────────────────────────────────
 // Types
@@ -87,20 +88,6 @@ const MONTH_NAMES = [
 
 function monthLabel(month: number, year: number) {
   return `${MONTH_NAMES[month - 1]} ${year}`;
-}
-
-function fmt(amount: number) {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 2,
-  }).format(amount);
-}
-
-function statusColor(status: PayrollStatus): string {
-  if (status === "PAID")      return "success";
-  if (status === "FINALIZED") return "warning";
-  return "secondary";
 }
 
 // ─────────────────────────────────────────────
@@ -185,9 +172,9 @@ export default function MyPayslipsPage() {
                 <CTableHead>
                   <CTableRow>
                     <CTableHeaderCell>Period</CTableHeaderCell>
-                    <CTableHeaderCell>Gross</CTableHeaderCell>
-                    <CTableHeaderCell>Deductions</CTableHeaderCell>
-                    <CTableHeaderCell>Net Pay</CTableHeaderCell>
+                    <CTableHeaderCell className="text-end">Gross</CTableHeaderCell>
+                    <CTableHeaderCell className="text-end">Deductions</CTableHeaderCell>
+                    <CTableHeaderCell className="text-end">Net Pay</CTableHeaderCell>
                     <CTableHeaderCell>Status</CTableHeaderCell>
                     <CTableHeaderCell>View</CTableHeaderCell>
                   </CTableRow>
@@ -204,16 +191,16 @@ export default function MyPayslipsPage() {
                     payslips.map((p) => (
                       <CTableRow key={p.id}>
                         <CTableDataCell>{monthLabel(p.month, p.year)}</CTableDataCell>
-                        <CTableDataCell>{fmt(p.grossSalary)}</CTableDataCell>
-                        <CTableDataCell>{fmt(p.totalDeductions)}</CTableDataCell>
-                        <CTableDataCell><strong>{fmt(p.netSalary)}</strong></CTableDataCell>
+                        <CTableDataCell className="text-end">{formatMoney(p.grossSalary)}</CTableDataCell>
+                        <CTableDataCell className="text-end">{formatMoney(p.totalDeductions)}</CTableDataCell>
+                        <CTableDataCell className="text-end"><strong>{formatMoney(p.netSalary)}</strong></CTableDataCell>
                         <CTableDataCell>
-                          <CBadge color={statusColor(p.status)}>{p.status}</CBadge>
+                          <StatusBadge status={p.status} />
                         </CTableDataCell>
                         <CTableDataCell>
                           <CButton
                             size="sm"
-                            color="info"
+                            color="primary"
                             variant="outline"
                             title="View payslip"
                             onClick={() => viewDetail(p)}
@@ -333,23 +320,23 @@ export default function MyPayslipsPage() {
                       <CTableBody>
                         <CTableRow>
                           <CTableDataCell>Basic Salary</CTableDataCell>
-                          <CTableDataCell className="text-end">{fmt(detail.basicSalary)}</CTableDataCell>
+                          <CTableDataCell className="text-end">{formatMoney(detail.basicSalary)}</CTableDataCell>
                         </CTableRow>
                         <CTableRow>
                           <CTableDataCell>HRA (40%)</CTableDataCell>
-                          <CTableDataCell className="text-end">{fmt(detail.hra)}</CTableDataCell>
+                          <CTableDataCell className="text-end">{formatMoney(detail.hra)}</CTableDataCell>
                         </CTableRow>
                         <CTableRow>
                           <CTableDataCell>Transport (10%)</CTableDataCell>
-                          <CTableDataCell className="text-end">{fmt(detail.transportAllowance)}</CTableDataCell>
+                          <CTableDataCell className="text-end">{formatMoney(detail.transportAllowance)}</CTableDataCell>
                         </CTableRow>
                         <CTableRow>
                           <CTableDataCell>Medical (5%)</CTableDataCell>
-                          <CTableDataCell className="text-end">{fmt(detail.medicalAllowance)}</CTableDataCell>
+                          <CTableDataCell className="text-end">{formatMoney(detail.medicalAllowance)}</CTableDataCell>
                         </CTableRow>
                         <CTableRow className="fw-bold border-top">
                           <CTableDataCell>Gross Salary</CTableDataCell>
-                          <CTableDataCell className="text-end text-success">{fmt(detail.grossSalary)}</CTableDataCell>
+                          <CTableDataCell className="text-end text-success">{formatMoney(detail.grossSalary)}</CTableDataCell>
                         </CTableRow>
                       </CTableBody>
                     </CTable>
@@ -364,27 +351,27 @@ export default function MyPayslipsPage() {
                       <CTableBody>
                         <CTableRow>
                           <CTableDataCell>Provident Fund (12%)</CTableDataCell>
-                          <CTableDataCell className="text-end">{fmt(detail.pfDeduction)}</CTableDataCell>
+                          <CTableDataCell className="text-end">{formatMoney(detail.pfDeduction)}</CTableDataCell>
                         </CTableRow>
                         <CTableRow>
                           <CTableDataCell>Professional Tax</CTableDataCell>
-                          <CTableDataCell className="text-end">{fmt(detail.professionalTax)}</CTableDataCell>
+                          <CTableDataCell className="text-end">{formatMoney(detail.professionalTax)}</CTableDataCell>
                         </CTableRow>
                         <CTableRow>
                           <CTableDataCell>Income Tax (5%)</CTableDataCell>
-                          <CTableDataCell className="text-end">{fmt(detail.incomeTax)}</CTableDataCell>
+                          <CTableDataCell className="text-end">{formatMoney(detail.incomeTax)}</CTableDataCell>
                         </CTableRow>
                         <CTableRow>
                           <CTableDataCell>Unpaid Leave</CTableDataCell>
-                          <CTableDataCell className="text-end">{fmt(detail.unpaidLeaveDeduction)}</CTableDataCell>
+                          <CTableDataCell className="text-end">{formatMoney(detail.unpaidLeaveDeduction)}</CTableDataCell>
                         </CTableRow>
                         <CTableRow>
                           <CTableDataCell>Absent Days</CTableDataCell>
-                          <CTableDataCell className="text-end">{fmt(detail.absentDeduction ?? 0)}</CTableDataCell>
+                          <CTableDataCell className="text-end">{formatMoney(detail.absentDeduction ?? 0)}</CTableDataCell>
                         </CTableRow>
                         <CTableRow className="fw-bold border-top">
                           <CTableDataCell>Total Deductions</CTableDataCell>
-                          <CTableDataCell className="text-end text-danger">{fmt(detail.totalDeductions)}</CTableDataCell>
+                          <CTableDataCell className="text-end text-danger">{formatMoney(detail.totalDeductions)}</CTableDataCell>
                         </CTableRow>
                       </CTableBody>
                     </CTable>
@@ -395,14 +382,14 @@ export default function MyPayslipsPage() {
               {/* Net Pay */}
               <div className="d-flex justify-content-between align-items-center p-3 bg-primary text-white rounded mb-3">
                 <span className="fs-5">Net Pay</span>
-                <span className="fs-4 fw-bold">{fmt(detail.netSalary)}</span>
+                <span className="fs-4 fw-bold">{formatMoney(detail.netSalary)}</span>
               </div>
 
               {/* Meta */}
               <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <div>
                   <small className="text-muted">Status: </small>
-                  <CBadge color={statusColor(detail.status)}>{detail.status}</CBadge>
+                  <StatusBadge status={detail.status} />
                 </div>
                 {detail.remarks && (
                   <small className="text-muted">Note: {detail.remarks}</small>

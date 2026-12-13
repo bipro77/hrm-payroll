@@ -1,0 +1,111 @@
+/* PayCore colours on top of CoreUI. Loaded after coreui.min.css. */
+:root {
+  --cui-primary: #4b49b8;
+  --cui-primary-rgb: 75, 73, 184;
+  --cui-link-color: #4b49b8;
+  --cui-link-color-rgb: 75, 73, 184;
+  --cui-link-hover-color: #3c3a9e;
+  --cui-link-hover-color-rgb: 60, 58, 158;
+  --cui-primary-bg-subtle: #ecebfb;
+}
+
+.btn-primary {
+  --cui-btn-bg: #4b49b8;
+  --cui-btn-border-color: #4b49b8;
+  --cui-btn-hover-bg: #3c3a9e;
+  --cui-btn-hover-border-color: #3c3a9e;
+  --cui-btn-active-bg: #3c3a9e;
+  --cui-btn-active-border-color: #3c3a9e;
+  --cui-btn-disabled-bg: #4b49b8;
+  --cui-btn-disabled-border-color: #4b49b8;
+}
+
+.btn-outline-primary {
+  --cui-btn-color: #4b49b8;
+  --cui-btn-border-color: #4b49b8;
+  --cui-btn-hover-bg: #4b49b8;
+  --cui-btn-hover-border-color: #4b49b8;
+  --cui-btn-active-bg: #4b49b8;
+  --cui-btn-active-border-color: #4b49b8;
+  --cui-btn-disabled-color: #4b49b8;
+  --cui-btn-disabled-border-color: #4b49b8;
+}
+
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus {
+  border-color: #a5a4dc;
+  box-shadow: 0 0 0 0.25rem rgba(75, 73, 184, 0.2);
+}
+
+.form-check-input:checked {
+  background-color: #4b49b8;
+  border-color: #4b49b8;
+}
+
+.app-sidebar {
+  --cui-sidebar-bg: #1b1a3a;
+  --cui-sidebar-nav-link-active-bg: #4b49b8;
+  --cui-sidebar-nav-link-active-color: #fff;
+}
+
+.avatar-initials {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: #ecebfb;
+  color: #3c3a9e;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.brand-panel {
+  background: #1b1a3a;
+  color: #fff;
+}
+.bar-chart {
+  display: flex;
+  gap: 0.5rem;
+  height: 10rem;
+}
+
+.bar-chart li {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  font-size: 0.75rem;
+}
+
+.bar-track {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  width: 100%;
+  max-width: 2.25rem;
+  margin: 0.25rem 0;
+}
+
+.bar {
+  width: 100%;
+  min-height: 3px;
+  border-radius: 4px 4px 0 0;
+  background: #4b49b8;
+}
+
+.bar.muted {
+  background: #d9d9e6;
+}
+
+.bar-value {
+  white-space: nowrap;
+}
+
+.bar-label {
+  color: var(--cui-secondary-color);
+}

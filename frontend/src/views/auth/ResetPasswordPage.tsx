@@ -152,7 +152,7 @@ export default function ResetPasswordPage() {
                         onClick={() => setShowPassword((v) => !v)}
                         title={showPassword ? "Hide password" : "Show password"}
                       >
-                        {showPassword ? "🙈" : "👁️"}
+                        {showPassword ? "Hide" : "Show"}
                       </CInputGroupText>
                     </CInputGroup>
                     {newPassword.length > 0 && (
@@ -197,7 +197,7 @@ export default function ResetPasswordPage() {
                         onClick={() => setShowConfirm((v) => !v)}
                         title={showConfirm ? "Hide password" : "Show password"}
                       >
-                        {showConfirm ? "🙈" : "👁️"}
+                        {showConfirm ? "Hide" : "Show"}
                       </CInputGroupText>
                     </CInputGroup>
                   </div>

@@ -31,6 +31,9 @@ import {
   CTabList,
   CTabPanel,
 } from "@coreui/react";
+import PersonName from "../../components/Avatar";
+import StatusBadge from "../../components/StatusBadge";
+import { formatDate } from "../../utils/format";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -77,14 +80,6 @@ const emptyOverrideForm: OverrideForm = {
   checkOutTime: "",
   status: "",
   notes: "",
-};
-
-const STATUS_COLORS: Record<AttendanceStatus, string> = {
-  PRESENT:  "success",
-  ABSENT:   "danger",
-  HALF_DAY: "warning",
-  ON_LEAVE: "info",
-  HOLIDAY:  "secondary",
 };
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -297,8 +292,8 @@ export default function AttendancePage() {
       const { markedAbsent, markedOnLeave } = res.data;
       setSuccess(
         markedAbsent + markedOnLeave === 0
-          ? `Nothing to mark for ${markDate}: everyone already has a record, or it was not a working day.`
-          : `${markDate}: ${markedAbsent} marked absent, ${markedOnLeave} marked on leave.`
+          ? `Nothing to mark for ${formatDate(markDate)}: everyone already has a record, or it was not a working day.`
+          : `${formatDate(markDate)}: ${markedAbsent} marked absent, ${markedOnLeave} marked on leave.`
       );
       setAllPage(0);
       loadAllAttendance();
@@ -357,7 +352,7 @@ export default function AttendancePage() {
 
     return (
       <CCard className="mb-4">
-        <CCardHeader><strong>Today — {today()}</strong></CCardHeader>
+        <CCardHeader><strong>Today — {formatDate(today())}</strong></CCardHeader>
         <CCardBody>
           {isLoading ? (
             <CSpinner size="sm" />
@@ -366,9 +361,7 @@ export default function AttendancePage() {
               <CCol md={6}>
                 {todayRecord ? (
                   <div>
-                    <span className={`badge bg-${STATUS_COLORS[todayRecord.status]} me-2`}>
-                      {todayRecord.status.replace("_", " ")}
-                    </span>
+                    <StatusBadge status={todayRecord.status} className="me-2" />
                     <span className="me-3">In: <strong>{fmt(todayRecord.checkInTime)}</strong></span>
                     {todayRecord.checkOutTime && (
                       <span className="me-3">Out: <strong>{fmt(todayRecord.checkOutTime)}</strong></span>
@@ -544,14 +537,12 @@ export default function AttendancePage() {
                 ) : (
                   myRecords.map((r) => (
                     <CTableRow key={r.id}>
-                      <CTableDataCell>{r.attendanceDate}</CTableDataCell>
+                      <CTableDataCell>{formatDate(r.attendanceDate)}</CTableDataCell>
                       <CTableDataCell>{fmt(r.checkInTime)}</CTableDataCell>
                       <CTableDataCell>{fmt(r.checkOutTime)}</CTableDataCell>
                       <CTableDataCell>{r.hoursWorked != null ? `${r.hoursWorked}h` : "—"}</CTableDataCell>
                       <CTableDataCell>
-                        <span className={`badge bg-${STATUS_COLORS[r.status]}`}>
-                          {r.status.replace("_", " ")}
-                        </span>
+                        <StatusBadge status={r.status} />
                       </CTableDataCell>
                       <CTableDataCell>{r.notes || "—"}</CTableDataCell>
                     </CTableRow>
@@ -665,21 +656,19 @@ export default function AttendancePage() {
                 ) : (
                   allRecords.map((r) => (
                     <CTableRow key={r.id}>
-                      <CTableDataCell>{r.employeeName}</CTableDataCell>
-                      <CTableDataCell>{r.attendanceDate}</CTableDataCell>
+                      <CTableDataCell><PersonName name={r.employeeName} /></CTableDataCell>
+                      <CTableDataCell>{formatDate(r.attendanceDate)}</CTableDataCell>
                       <CTableDataCell>{fmt(r.checkInTime)}</CTableDataCell>
                       <CTableDataCell>{fmt(r.checkOutTime)}</CTableDataCell>
                       <CTableDataCell>{r.hoursWorked != null ? `${r.hoursWorked}h` : "—"}</CTableDataCell>
                       <CTableDataCell>
-                        <span className={`badge bg-${STATUS_COLORS[r.status]}`}>
-                          {r.status.replace("_", " ")}
-                        </span>
+                        <StatusBadge status={r.status} />
                       </CTableDataCell>
                       <CTableDataCell>{r.notes || "—"}</CTableDataCell>
                       <CTableDataCell>
                         <CButton
                           size="sm"
-                          color="info"
+                          color="primary"
                           onClick={() => openOverrideEdit(r)}
                         >
                           Edit
