@@ -19,6 +19,7 @@ import AuditLogPage     from "../views/audit/AuditLogPage";
 // Layout & guards
 import DefaultLayout  from "../layout/DefaultLayout";
 import ProtectedRoute from "./ProtectedRoute";
+import { MANAGER_ROLES } from "../auth/types";
 
 const AppRoutes = () => {
   return (
@@ -43,7 +44,14 @@ const AppRoutes = () => {
         <Route path="dashboard" element={<DashboardPage />} />
 
         {/* HR Management */}
-        <Route path="employees"  element={<EmployeePage />} />
+        <Route
+          path="employees"
+          element={
+            <ProtectedRoute roles={MANAGER_ROLES}>
+              <EmployeePage />
+            </ProtectedRoute>
+          }
+        />
         <Route path="attendance" element={<AttendancePage />} />
         <Route path="leaves"     element={<LeavePage />} />
         <Route path="payroll"    element={<PayrollPage />} />

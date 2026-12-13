@@ -14,7 +14,7 @@ import {
 } from "@coreui/react";
 import { logout } from "../auth/authService";
 import { getAuthSession } from "../auth/authStorage";
-import type { Role } from "../auth/types";
+import { MANAGER_ROLES, type Role } from "../auth/types";
 
 const roleLabels: Record<Role, string> = {
   SUPER_ADMIN: "Super Admin",
@@ -31,6 +31,7 @@ const AppHeader = ({ onSidebarToggle }: AppHeaderProps) => {
   const navigate = useNavigate();
   const session = getAuthSession();
   const roleLabel = session ? roleLabels[session.role] : "Unknown";
+  const isManager = session !== null && MANAGER_ROLES.includes(session.role);
   const userLabel = `👤 ${session?.username || "Unknown user"} | ${roleLabel}`;
 
   const handleLogout = async () => {
@@ -60,11 +61,13 @@ const AppHeader = ({ onSidebarToggle }: AppHeaderProps) => {
               Dashboard
             </CNavLink>
           </CNavItem>
-          <CNavItem>
-            <CNavLink to="/employees" as={NavLink}>
-              Employees
-            </CNavLink>
-          </CNavItem>
+          {isManager && (
+            <CNavItem>
+              <CNavLink to="/employees" as={NavLink}>
+                Employees
+              </CNavLink>
+            </CNavItem>
+          )}
         </CHeaderNav>
 
         <CHeaderNav className="ms-auto align-items-center gap-2">

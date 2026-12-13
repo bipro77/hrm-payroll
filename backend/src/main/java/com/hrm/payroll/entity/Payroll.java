@@ -118,7 +118,7 @@ public class Payroll {
     @Column(nullable = false, precision = 15, scale = 2)
     private BigDecimal pfDeduction;
 
-    /** Professional Tax — flat ₹200 per month. */
+    /** Professional Tax — flat $200 per month. */
     @Column(nullable = false, precision = 15, scale = 2)
     private BigDecimal professionalTax;
 
