@@ -13,6 +13,7 @@ import com.hrm.payroll.enums.AuditAction;
 import com.hrm.payroll.enums.PayrollStatus;
 import com.hrm.payroll.exception.BadRequestException;
 import com.hrm.payroll.exception.DuplicateResourceException;
+import com.hrm.payroll.exception.PayslipNotReleasedException;
 import com.hrm.payroll.repository.AttendanceRepository;
 import com.hrm.payroll.repository.EmployeeRepository;
 import com.hrm.payroll.repository.LeaveRepository;
@@ -332,13 +333,39 @@ class PayrollServiceImplTest {
 
     @Test
     void anEmployeeViewingTheirOwnPayslipIsNotAudited() {
-        storedPayroll();
-        User owner = User.builder().id(3L).username("emp").role(Role.EMPLOYEE).employee(employee).build();
-        when(userRepository.findByUsername("emp")).thenReturn(Optional.of(owner));
+        storedPayroll().setStatus(PayrollStatus.FINALIZED);
+        employeeUser();
 
         serviceWith(DEFAULT_RATES).getPayrollById(5L, "emp");
 
         verify(auditService, never()).recordRead(any(), any(), any(), any());
+    }
+
+    private void employeeUser() {
+        User owner = User.builder().id(3L).username("emp").role(Role.EMPLOYEE).employee(employee).build();
+        when(userRepository.findByUsername("emp")).thenReturn(Optional.of(owner));
+    }
+
+    @Test
+    void anEmployeeCannotOpenTheirOwnDraftPayslip() {
+        storedPayroll();
+        employeeUser();
+
+        assertThatThrownBy(() -> serviceWith(DEFAULT_RATES).getPayrollById(5L, "emp"))
+                .isInstanceOf(PayslipNotReleasedException.class);
+    }
+
+    @Test
+    void myPayslipsAsksOnlyForReleasedOnes() {
+        employeeUser();
+        var page = org.springframework.data.domain.PageRequest.of(0, 10);
+        when(payrollRepository.findByEmployee_IdAndStatusInOrderByYearDescMonthDesc(
+                7L, Set.of(PayrollStatus.FINALIZED, PayrollStatus.PAID), page))
+                .thenReturn(org.springframework.data.domain.Page.empty());
+
+        serviceWith(DEFAULT_RATES).getMyPayrolls("emp", page);
+
+        verify(payrollRepository, never()).findByEmployee_IdOrderByYearDescMonthDesc(anyLong(), any());
     }
 
     @Test

@@ -2,13 +2,17 @@ package com.hrm.payroll.controller;
 
 import com.hrm.payroll.dto.*;
 import com.hrm.payroll.service.PayrollService;
+import com.hrm.payroll.service.PayslipPdfService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -22,6 +26,7 @@ import java.util.List;
 public class PayrollController {
 
     private final PayrollService payrollService;
+    private final PayslipPdfService payslipPdfService;
 
     // =========================================================================
     // GENERATE — SINGLE
@@ -178,6 +183,26 @@ public class PayrollController {
 
         return ResponseEntity.ok(
                 payrollService.getPayrollById(id, authentication.getName()));
+    }
+
+    /**
+     * The same payslip as a PDF. It is read through getPayrollById, so ownership, the DRAFT rule
+     * and audit logging are exactly those of the screen.
+     */
+    @GetMapping(value = "/{id}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
+    public ResponseEntity<byte[]> downloadPayslip(
+            @PathVariable Long id,
+            Authentication authentication) {
+
+        PayrollResponse payslip = payrollService.getPayrollById(id, authentication.getName());
+        String filename = "payslip-%d-%02d-%d.pdf".formatted(
+                payslip.getYear(), payslip.getMonth(), payslip.getEmployeeId());
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(filename).build().toString())
+                .body(payslipPdfService.render(payslip));
     }
 
     // =========================================================================

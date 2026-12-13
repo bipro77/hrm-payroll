@@ -56,9 +56,14 @@ public class EmployeeServiceImpl implements EmployeeService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<EmployeeDto> getAllEmployees(Pageable pageable) {
+    public Page<EmployeeDto> getAllEmployees(String search, Pageable pageable) {
 
-        Page<Employee> page = employeeRepository.findAll(pageable);
+        String term = search == null ? "" : search.trim();
+        Page<Employee> page = term.isEmpty()
+                ? employeeRepository.findAll(pageable)
+                : employeeRepository
+                        .findByNameContainingIgnoreCaseOrEmailContainingIgnoreCaseOrDepartmentContainingIgnoreCase(
+                                term, term, term, pageable);
 
         // One query for the whole page, not one per employee.
         Map<Long, User> accounts = userRepository

@@ -3,7 +3,6 @@ import API from "../../api/axios";
 import { getApiErrorMessage } from "../../api/errors";
 import {
   CAlert,
-  CBadge,
   CButton,
   CCard,
   CCardBody,
@@ -28,6 +27,9 @@ import {
 } from "@coreui/react";
 import { CIcon } from "@coreui/icons-react";
 import { cilCheckCircle, cilXCircle } from "@coreui/icons";
+import StatusBadge from "../../components/StatusBadge";
+import { formatDate } from "../../utils/format";
+import PersonName from "../../components/Avatar";
 
 // ─────────────────────────────────────────────
 // Types
@@ -73,24 +75,9 @@ const STATUS_OPTIONS: { value: string; label: string }[] = [
   { value: "CANCELLED", label: "Cancelled" },
 ];
 
-function statusColor(status: LeaveStatus): string {
-  switch (status) {
-    case "APPROVED":  return "success";
-    case "REJECTED":  return "danger";
-    case "CANCELLED": return "secondary";
-    default:          return "warning";
-  }
-}
-
 function countDays(start: string, end: string): number {
   const msPerDay = 1000 * 60 * 60 * 24;
   return Math.round((new Date(end).getTime() - new Date(start).getTime()) / msPerDay) + 1;
-}
-
-function fmtDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-GB", {
-    day: "2-digit", month: "short", year: "numeric",
-  });
 }
 
 // ─────────────────────────────────────────────
@@ -288,21 +275,19 @@ export default function LeavePage() {
                     leaves.map((leave) => (
                       <CTableRow key={leave.id}>
                         <CTableDataCell>{leave.id}</CTableDataCell>
-                        <CTableDataCell>{leave.employeeName}</CTableDataCell>
+                        <CTableDataCell><PersonName name={leave.employeeName} /></CTableDataCell>
                         <CTableDataCell>
                           {LEAVE_TYPE_LABELS[leave.leaveType]}
                         </CTableDataCell>
-                        <CTableDataCell>{fmtDate(leave.startDate)}</CTableDataCell>
-                        <CTableDataCell>{fmtDate(leave.endDate)}</CTableDataCell>
+                        <CTableDataCell>{formatDate(leave.startDate)}</CTableDataCell>
+                        <CTableDataCell>{formatDate(leave.endDate)}</CTableDataCell>
                         <CTableDataCell>
                           {countDays(leave.startDate, leave.endDate)}
                         </CTableDataCell>
                         <CTableDataCell>
-                          <CBadge color={statusColor(leave.status)}>
-                            {leave.status}
-                          </CBadge>
+                          <StatusBadge status={leave.status} />
                         </CTableDataCell>
-                        <CTableDataCell>{fmtDate(leave.appliedAt)}</CTableDataCell>
+                        <CTableDataCell>{formatDate(leave.appliedAt)}</CTableDataCell>
                         <CTableDataCell className="text-muted small">
                           {leave.reviewedByUsername || "—"}
                         </CTableDataCell>
@@ -391,7 +376,7 @@ export default function LeavePage() {
               </p>
               <p className="text-muted small mb-3">
                 {LEAVE_TYPE_LABELS[reviewTarget.leaveType]} &nbsp;·&nbsp;
-                {fmtDate(reviewTarget.startDate)} → {fmtDate(reviewTarget.endDate)} &nbsp;·&nbsp;
+                {formatDate(reviewTarget.startDate)} → {formatDate(reviewTarget.endDate)} &nbsp;·&nbsp;
                 {countDays(reviewTarget.startDate, reviewTarget.endDate)} day
                 {countDays(reviewTarget.startDate, reviewTarget.endDate) !== 1 ? "s" : ""}
               </p>

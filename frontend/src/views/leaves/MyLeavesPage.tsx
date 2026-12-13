@@ -3,7 +3,6 @@ import API from "../../api/axios";
 import { getApiErrorMessage } from "../../api/errors";
 import {
   CAlert,
-  CBadge,
   CButton,
   CCard,
   CCardBody,
@@ -25,6 +24,8 @@ import {
   CTableHeaderCell,
   CTableRow,
 } from "@coreui/react";
+import StatusBadge from "../../components/StatusBadge";
+import { formatDate } from "../../utils/format";
 
 // ─────────────────────────────────────────────
 // Types
@@ -65,24 +66,9 @@ const LEAVE_TYPE_LABELS: Record<LeaveType, string> = {
   UNPAID:    "Unpaid Leave",
 };
 
-function statusColor(status: LeaveStatus): string {
-  switch (status) {
-    case "APPROVED":  return "success";
-    case "REJECTED":  return "danger";
-    case "CANCELLED": return "secondary";
-    default:          return "warning";   // PENDING
-  }
-}
-
 function countDays(start: string, end: string): number {
   const msPerDay = 1000 * 60 * 60 * 24;
   return Math.round((new Date(end).getTime() - new Date(start).getTime()) / msPerDay) + 1;
-}
-
-function fmtDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-GB", {
-    day: "2-digit", month: "short", year: "numeric",
-  });
 }
 
 const emptyForm: ApplyForm = {
@@ -251,8 +237,8 @@ export default function MyLeavesPage() {
                         <CTableDataCell>
                           {LEAVE_TYPE_LABELS[leave.leaveType]}
                         </CTableDataCell>
-                        <CTableDataCell>{fmtDate(leave.startDate)}</CTableDataCell>
-                        <CTableDataCell>{fmtDate(leave.endDate)}</CTableDataCell>
+                        <CTableDataCell>{formatDate(leave.startDate)}</CTableDataCell>
+                        <CTableDataCell>{formatDate(leave.endDate)}</CTableDataCell>
                         <CTableDataCell>
                           {countDays(leave.startDate, leave.endDate)}
                         </CTableDataCell>
@@ -263,11 +249,9 @@ export default function MyLeavesPage() {
                           {leave.reason}
                         </CTableDataCell>
                         <CTableDataCell>
-                          <CBadge color={statusColor(leave.status)}>
-                            {leave.status}
-                          </CBadge>
+                          <StatusBadge status={leave.status} />
                         </CTableDataCell>
-                        <CTableDataCell>{fmtDate(leave.appliedAt)}</CTableDataCell>
+                        <CTableDataCell>{formatDate(leave.appliedAt)}</CTableDataCell>
                         <CTableDataCell className="text-muted small">
                           {leave.reviewRemarks || "—"}
                         </CTableDataCell>

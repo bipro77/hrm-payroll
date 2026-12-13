@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { CCard, CCardBody, CCardHeader, CCol, CContainer, CRow } from "@coreui/react";
+import Logo from "../../components/Logo";
 
 const FEATURES = [
   ["Employees", "Records, onboarding with a login account, role-based access."],
@@ -28,7 +29,10 @@ export default function AboutPage() {
     <div className="min-vh-100 bg-body-tertiary py-4">
       <CContainer style={{ maxWidth: 860 }}>
         <Link to="/" className="small">← Back to PayCore</Link>
-        <h1 className="h3 mt-3 mb-1">About PayCore</h1>
+        <h1 className="h3 mt-3 mb-1 d-flex align-items-center gap-2">
+          <Logo size={34} />
+          About PayCore
+        </h1>
         <p className="text-body-secondary">
           A role-aware HR and payroll application, designed as a modular monolith.
         </p>

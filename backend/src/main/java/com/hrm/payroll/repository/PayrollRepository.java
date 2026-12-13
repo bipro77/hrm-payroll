@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.Optional;
 
 public interface PayrollRepository extends JpaRepository<Payroll, Long> {
@@ -36,6 +37,10 @@ public interface PayrollRepository extends JpaRepository<Payroll, Long> {
      */
     Page<Payroll> findByEmployee_IdOrderByYearDescMonthDesc(Long employeeId, Pageable pageable);
 
+    /** The same list limited to some statuses: what an employee is allowed to see. */
+    Page<Payroll> findByEmployee_IdAndStatusInOrderByYearDescMonthDesc(
+            Long employeeId, Collection<PayrollStatus> statuses, Pageable pageable);
+
     // ── HR/Admin list — all employees ─────────────────────────────────────────
 
     /**
@@ -58,4 +63,12 @@ public interface PayrollRepository extends JpaRepository<Payroll, Long> {
             @Param("status") PayrollStatus status,
             Pageable pageable
     );
+
+    /** Year, month and total net pay. A period is year * 12 + month, so it compares across years. */
+    @Query("""
+            SELECT p.year, p.month, SUM(p.netSalary) FROM Payroll p
+            WHERE p.year * 12 + p.month BETWEEN :from AND :to
+            GROUP BY p.year, p.month
+            """)
+    java.util.List<Object[]> sumNetByMonth(@Param("from") int from, @Param("to") int to);
 }

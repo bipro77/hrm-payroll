@@ -361,16 +361,23 @@ The trail is read-only through the API. There is no endpoint to change or delete
 | PUT | `/{id}/reject` | HR_MANAGER+ | Reject |
 | PUT | `/{id}/cancel` | Owner, or HR_MANAGER+ | The owner can cancel a pending request, or an approved one that has not started. HR_MANAGER+ can cancel anyone else's pending or approved leave. Every cancellation is audited and returns the days to the balance. |
 
+### Dashboard (`/api/dashboard`)
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| GET | `/summary` | HR Manager and above | Attendance for 7 days and net payroll for 6 months |
+
 ### Payroll (`/api/payroll`)
 
 | Method | Path | Access | Description |
 |---|---|---|---|
 | POST | `/generate` | HR_MANAGER+ | Generate a payslip for one employee |
 | POST | `/generate/bulk` | HR_MANAGER+ | Generate payslips in bulk |
-| GET | `/my` | Authenticated | Own payslips |
+| GET | `/my` | Authenticated | Own finalised and paid payslips |
 | GET | `/` | HR_MANAGER+ | All payslips |
 | GET | `/employee/{employeeId}` | HR_MANAGER+ | Payslips for one employee |
-| GET | `/{id}` | Authenticated | Payslip details |
+| GET | `/{id}` | Authenticated | Payslip details (employees: own, finalised or paid) |
+| GET | `/{id}/pdf` | Authenticated | Payslip as PDF, same rules; a draft previewed by HR is watermarked |
 | PATCH | `/{id}/status` | HR_MANAGER+ | Update payslip status |
 | DELETE | `/{id}` | ADMIN+ | Delete a payslip |
 
@@ -477,7 +484,7 @@ These are known gaps in the current code. They are listed here so that deployers
 - [ ] Health and metrics endpoints for monitoring
 
 **Features**
-- [ ] Payslip PDF generation
+- [x] Payslip PDF generation (English only)
 - [x] Payroll rates in configuration instead of code
 - [ ] Email notifications for leave decisions and payslips
 - [ ] Reporting and analytics dashboard

@@ -126,7 +126,7 @@ export default function ChangePasswordPage() {
                       onClick={() => setShowCurrent((v) => !v)}
                       style={{ cursor: "pointer" }}
                     >
-                      {showCurrent ? "🙈" : "👁️"}
+                      {showCurrent ? "Hide" : "Show"}
                     </CInputGroupText>
                   </CInputGroup>
                 </div>
@@ -150,7 +150,7 @@ export default function ChangePasswordPage() {
                       onClick={() => setShowNew((v) => !v)}
                       style={{ cursor: "pointer" }}
                     >
-                      {showNew ? "🙈" : "👁️"}
+                      {showNew ? "Hide" : "Show"}
                     </CInputGroupText>
                   </CInputGroup>
                   {weakPassword && (
@@ -203,7 +203,7 @@ export default function ChangePasswordPage() {
                       onClick={() => setShowConfirm((v) => !v)}
                       style={{ cursor: "pointer" }}
                     >
-                      {showConfirm ? "🙈" : "👁️"}
+                      {showConfirm ? "Hide" : "Show"}
                     </CInputGroupText>
                   </CInputGroup>
                   {mismatch && (

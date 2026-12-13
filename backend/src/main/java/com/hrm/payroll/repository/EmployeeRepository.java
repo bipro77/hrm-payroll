@@ -124,4 +124,8 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
      * @return filtered employee list
      */
     List<Employee> findByDepartmentAndSalaryGreaterThan(String department, Double salary);
+
+    /** Matches part of the name, email or department, ignoring case. */
+    Page<Employee> findByNameContainingIgnoreCaseOrEmailContainingIgnoreCaseOrDepartmentContainingIgnoreCase(
+            String name, String email, String department, Pageable pageable);
 }

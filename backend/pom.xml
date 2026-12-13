@@ -61,6 +61,13 @@
 			<artifactId>spring-boot-starter-mail</artifactId>
 		</dependency>
 
+		<!-- Payslip PDF -->
+		<dependency>
+		    <groupId>com.github.librepdf</groupId>
+		    <artifactId>openpdf</artifactId>
+		    <version>3.0.7</version>
+		</dependency>
+
 		<!-- 🐘 PostgreSQL -->
 		<dependency>
 			<groupId>org.postgresql</groupId>

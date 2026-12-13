@@ -1,6 +1,7 @@
 package com.hrm.payroll.config;
 
 import com.hrm.payroll.dto.PayrollRequest;
+import com.hrm.payroll.dto.PayrollStatusUpdateRequest;
 import com.hrm.payroll.entity.Attendance;
 import com.hrm.payroll.entity.Employee;
 import com.hrm.payroll.entity.Leave;
@@ -9,6 +10,7 @@ import com.hrm.payroll.entity.User;
 import com.hrm.payroll.enums.AttendanceStatus;
 import com.hrm.payroll.enums.LeaveStatus;
 import com.hrm.payroll.enums.LeaveType;
+import com.hrm.payroll.enums.PayrollStatus;
 import com.hrm.payroll.repository.AttendanceRepository;
 import com.hrm.payroll.repository.EmployeeRepository;
 import com.hrm.payroll.repository.LeaveRepository;
@@ -115,6 +117,8 @@ public class DemoDataSeeder implements CommandLineRunner {
                         generatePayslip(person, month);
                     }
                 }
+                // Last month is over, so its payslip is paid; this month's stays a draft.
+                pay(person, thisMonth.minusMonths(1));
             }
         });
     }
@@ -139,6 +143,24 @@ public class DemoDataSeeder implements CommandLineRunner {
                 .month(month.getMonthValue())
                 .year(month.getYear())
                 .build(), HR_USERNAME);
+    }
+
+    private void pay(Employee person, YearMonth month) {
+        payrollRepository.findByEmployee_IdAndMonthAndYear(person.getId(), month.getMonthValue(), month.getYear())
+                .ifPresent(payslip -> {
+                    PayrollStatus status = payslip.getStatus();
+                    if (status == PayrollStatus.DRAFT) {
+                        changeStatus(payslip.getId(), PayrollStatus.FINALIZED);
+                    }
+                    if (status != PayrollStatus.PAID) {
+                        changeStatus(payslip.getId(), PayrollStatus.PAID);
+                    }
+                });
+    }
+
+    private void changeStatus(Long payslipId, PayrollStatus status) {
+        payrollService.updateStatus(payslipId,
+                PayrollStatusUpdateRequest.builder().status(status).build(), HR_USERNAME);
     }
 
     private void seed() {

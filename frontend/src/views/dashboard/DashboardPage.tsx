@@ -6,12 +6,25 @@ import {
   CCardHeader,
   CCol,
   CRow,
+  CPlaceholder,
   CSpinner,
-  CBadge,
   CButton,
   CAlert,
 } from "@coreui/react";
+import {
+  cilBeachAccess,
+  cilCalendar,
+  cilClock,
+  cilDescription,
+  cilMoney,
+  cilPeople,
+} from "@coreui/icons";
+import CIcon from "@coreui/icons-react";
 import API from "../../api/axios";
+import PersonName from "../../components/Avatar";
+import StatusBadge from "../../components/StatusBadge";
+import { formatDate } from "../../utils/format";
+import DashboardCharts, { type DashboardSummary } from "./DashboardCharts";
 import { getAuthSession, getRole } from "../../auth/authStorage";
 import type { Role } from "../../auth/types";
 
@@ -44,18 +57,12 @@ const ROLE_LABELS: Record<Role, string> = {
 
 const MANAGER_ROLES: Role[] = ["SUPER_ADMIN", "ADMIN", "HR_MANAGER"];
 
-const STATUS_COLORS: Record<RecentLeave["status"], "warning" | "success" | "danger"> = {
-  PENDING: "warning",
-  APPROVED: "success",
-  REJECTED: "danger",
-};
-
 // ── Stat Card ────────────────────────────────────────────────────────────────
 
 interface StatCardProps {
   title: string;
   value: number | string;
-  icon: string;
+  icon: string[];
   color: string;
   loading: boolean;
 }
@@ -66,14 +73,16 @@ function StatCard({ title, value, icon, color, loading }: StatCardProps) {
       <CCardBody className="d-flex align-items-center gap-3 p-4">
         <div
           className={`d-flex align-items-center justify-content-center rounded-3 bg-${color} bg-opacity-10`}
-          style={{ width: 56, height: 56, fontSize: 24, flexShrink: 0 }}
+          style={{ width: 56, height: 56, flexShrink: 0 }}
         >
-          {icon}
+          <CIcon icon={icon} size="xl" className={`text-${color}`} />
         </div>
         <div>
           <div className="text-body-secondary small mb-1">{title}</div>
           {loading ? (
-            <CSpinner size="sm" />
+            <CPlaceholder animation="glow" className="d-block">
+              <CPlaceholder style={{ width: 48, height: 24 }} />
+            </CPlaceholder>
           ) : (
             <div className="fw-bold fs-4">{value}</div>
           )}
@@ -100,6 +109,7 @@ const DashboardPage = () => {
   const [statsLoading, setStatsLoading] = useState(isManager);
   const [leavesLoading, setLeavesLoading] = useState(isManager);
   const [error, setError] = useState("");
+  const [summary, setSummary] = useState<DashboardSummary | null>(null);
 
   useEffect(() => {
     if (!isManager) return;
@@ -127,6 +137,10 @@ const DashboardPage = () => {
       .catch(() => setError("Could not load dashboard stats."))
       .finally(() => setStatsLoading(false));
 
+    API.get<DashboardSummary>("/dashboard/summary")
+      .then((res) => setSummary(res.data))
+      .catch(() => setError("Could not load dashboard charts."));
+
     // Load recent leave requests (newest first)
     API.get<{ content: RecentLeave[] }>("/leaves?size=5")
       .then((res) => setRecentLeaves(res.data?.content ?? []))
@@ -141,7 +155,7 @@ const DashboardPage = () => {
       <CRow className="mb-4">
         <CCol>
           <h4 className="mb-1 fw-semibold">
-            {greeting}, {session?.username} 👋
+            {greeting}, {session?.username}
           </h4>
           <p className="text-body-secondary mb-0">
             You are logged in as <strong>{roleLabel}</strong>.
@@ -165,7 +179,7 @@ const DashboardPage = () => {
             <StatCard
               title="Total Employees"
               value={stats?.totalEmployees ?? 0}
-              icon="👥"
+              icon={cilPeople}
               color="primary"
               loading={statsLoading}
             />
@@ -173,8 +187,12 @@ const DashboardPage = () => {
           <CCol xs={12} sm={6} xl={3}>
             <StatCard
               title="Present Today"
-              value={stats?.presentToday ?? 0}
-              icon="🕐"
+              value={
+                summary?.attendance.at(-1)?.workingDay === false && !stats?.presentToday
+                  ? "Weekend / holiday"
+                  : (stats?.presentToday ?? 0)
+              }
+              icon={cilClock}
               color="success"
               loading={statsLoading}
             />
@@ -183,16 +201,16 @@ const DashboardPage = () => {
             <StatCard
               title="Pending Leaves"
               value={stats?.pendingLeaves ?? 0}
-              icon="📋"
+              icon={cilCalendar}
               color="warning"
               loading={statsLoading}
             />
           </CCol>
           <CCol xs={12} sm={6} xl={3}>
             <StatCard
-              title="Payroll This Month"
+              title="Payslips This Month"
               value={stats?.payrollThisMonth ?? 0}
-              icon="💰"
+              icon={cilMoney}
               color="info"
               loading={statsLoading}
             />
@@ -200,13 +218,15 @@ const DashboardPage = () => {
         </CRow>
       )}
 
+      {isManager && summary && <DashboardCharts summary={summary} />}
+
       {/* ── Recent Leave Requests (managers only) ────────────── */}
       {isManager && (
         <CRow className="mb-4">
           <CCol xs={12}>
             <CCard className="border-0 shadow-sm">
               <CCardHeader className="d-flex align-items-center justify-content-between bg-transparent border-bottom py-3">
-                <span className="fw-semibold">📋 Recent Leave Requests</span>
+                <span className="fw-semibold">Recent Leave Requests</span>
                 <CButton
                   color="primary"
                   variant="outline"
@@ -241,14 +261,12 @@ const DashboardPage = () => {
                       <tbody>
                         {recentLeaves.map((leave) => (
                           <tr key={leave.id}>
-                            <td className="ps-4 fw-medium">{leave.employeeName}</td>
+                            <td className="ps-4 fw-medium text-nowrap"><PersonName name={leave.employeeName} /></td>
                             <td className="text-body-secondary">{leave.leaveType}</td>
                             <td className="text-body-secondary">{formatDate(leave.startDate)}</td>
                             <td className="text-body-secondary">{formatDate(leave.endDate)}</td>
                             <td>
-                              <CBadge color={STATUS_COLORS[leave.status]}>
-                                {leave.status}
-                              </CBadge>
+                              <StatusBadge status={leave.status} />
                             </td>
                           </tr>
                         ))}
@@ -267,30 +285,30 @@ const DashboardPage = () => {
         <CCol xs={12}>
           <CCard className="border-0 shadow-sm">
             <CCardHeader className="bg-transparent border-bottom py-3">
-              <span className="fw-semibold">⚡ Quick Actions</span>
+              <span className="fw-semibold">Quick Actions</span>
             </CCardHeader>
             <CCardBody className="d-flex flex-wrap gap-2 p-3">
               {isManager && (
                 <>
                   <CButton color="primary" as={NavLink} to="/employees">
-                    👥 Manage Employees
+                    <CIcon icon={cilPeople} className="me-2" />Manage Employees
                   </CButton>
-                  <CButton color="success" as={NavLink} to="/attendance">
-                    🕐 View Attendance
+                  <CButton color="primary" variant="outline" as={NavLink} to="/attendance">
+                    <CIcon icon={cilClock} className="me-2" />View Attendance
                   </CButton>
-                  <CButton color="warning" as={NavLink} to="/leaves">
-                    📋 Review Leaves
+                  <CButton color="primary" variant="outline" as={NavLink} to="/leaves">
+                    <CIcon icon={cilCalendar} className="me-2" />Review Leaves
                   </CButton>
-                  <CButton color="info" as={NavLink} to="/payroll">
-                    💰 Run Payroll
+                  <CButton color="primary" variant="outline" as={NavLink} to="/payroll">
+                    <CIcon icon={cilMoney} className="me-2" />Run Payroll
                   </CButton>
                 </>
               )}
               <CButton color="secondary" variant="outline" as={NavLink} to="/my-leaves">
-                🏖️ Apply for Leave
+                <CIcon icon={cilBeachAccess} className="me-2" />Apply for Leave
               </CButton>
               <CButton color="secondary" variant="outline" as={NavLink} to="/my-payslips">
-                🧾 View My Payslips
+                <CIcon icon={cilDescription} className="me-2" />View My Payslips
               </CButton>
             </CCardBody>
           </CCard>
@@ -308,15 +326,6 @@ function getGreeting(): string {
   if (hour < 12) return "Good morning";
   if (hour < 17) return "Good afternoon";
   return "Good evening";
-}
-
-function formatDate(dateStr: string): string {
-  if (!dateStr) return "—";
-  return new Date(dateStr).toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
 }
 
 export default DashboardPage;

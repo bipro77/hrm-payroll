@@ -10,6 +10,20 @@ import {
 } from "@coreui/react";
 import { getRole } from "../auth/authStorage";
 import { MANAGER_ROLES } from "../auth/types";
+import Logo from "../components/Logo";
+import {
+  cilBeachAccess,
+  cilCalendar,
+  cilClock,
+  cilDescription,
+  cilInfo,
+  cilLockLocked,
+  cilMoney,
+  cilPeople,
+  cilShieldAlt,
+  cilSpeedometer,
+} from "@coreui/icons";
+import CIcon from "@coreui/icons-react";
 
 interface AppSidebarProps {
   visible: boolean;
@@ -50,7 +64,12 @@ const AppSidebar = ({ visible, onVisibleChange }: AppSidebarProps) => {
       onVisibleChange={onVisibleChange}
     >
       <CSidebarHeader className="border-bottom">
-        <CSidebarBrand as={NavLink} to="/dashboard" className="text-decoration-none">
+        <CSidebarBrand
+          as={NavLink}
+          to="/dashboard"
+          className="d-flex align-items-center gap-2 text-decoration-none"
+        >
+          <Logo size={28} inverse />
           PayCore
         </CSidebarBrand>
       </CSidebarHeader>
@@ -59,20 +78,20 @@ const AppSidebar = ({ visible, onVisibleChange }: AppSidebarProps) => {
 
         {/* ── Overview ─────────────────────────────────────────── */}
         <CNavTitle>Overview</CNavTitle>
-        <SidebarLink to="/dashboard">📊 Dashboard</SidebarLink>
+        <SidebarLink to="/dashboard"><CIcon icon={cilSpeedometer} customClassName="nav-icon" />Dashboard</SidebarLink>
 
         {/* ── HR Management (managers only) ─────────────────────── */}
         {isManager && (
           <>
             <CNavTitle>HR Management</CNavTitle>
-            <SidebarLink to="/employees">👥 Employees</SidebarLink>
-            <SidebarLink to="/attendance">🕐 Attendance</SidebarLink>
+            <SidebarLink to="/employees"><CIcon icon={cilPeople} customClassName="nav-icon" />Employees</SidebarLink>
+            <SidebarLink to="/attendance"><CIcon icon={cilClock} customClassName="nav-icon" />Attendance</SidebarLink>
 
-            <CNavGroup toggler="📋 Leave">
+            <CNavGroup toggler={<><CIcon icon={cilCalendar} customClassName="nav-icon" />Leave</>}>
               <SidebarLink to="/leaves">Manage Leaves</SidebarLink>
             </CNavGroup>
 
-            <CNavGroup toggler="💰 Payroll">
+            <CNavGroup toggler={<><CIcon icon={cilMoney} customClassName="nav-icon" />Payroll</>}>
               <SidebarLink to="/payroll">Manage Payroll</SidebarLink>
             </CNavGroup>
           </>
@@ -82,17 +101,17 @@ const AppSidebar = ({ visible, onVisibleChange }: AppSidebarProps) => {
         {role === "SUPER_ADMIN" && (
           <>
             <CNavTitle>Security</CNavTitle>
-            <SidebarLink to="/audit-logs">🛡️ Audit Log</SidebarLink>
+            <SidebarLink to="/audit-logs"><CIcon icon={cilShieldAlt} customClassName="nav-icon" />Audit Log</SidebarLink>
           </>
         )}
 
         {/* ── My Account (all roles) ────────────────────────────── */}
         <CNavTitle>My Account</CNavTitle>
-        {!isManager && <SidebarLink to="/attendance">🕐 Attendance</SidebarLink>}
-        <SidebarLink to="/my-leaves">🏖️ My Leaves</SidebarLink>
-        <SidebarLink to="/my-payslips">🧾 My Payslips</SidebarLink>
-        <SidebarLink to="/change-password">🔑 Change Password</SidebarLink>
-        <SidebarLink to="/about">ℹ️ About</SidebarLink>
+        {!isManager && <SidebarLink to="/attendance"><CIcon icon={cilClock} customClassName="nav-icon" />Attendance</SidebarLink>}
+        <SidebarLink to="/my-leaves"><CIcon icon={cilBeachAccess} customClassName="nav-icon" />My Leaves</SidebarLink>
+        <SidebarLink to="/my-payslips"><CIcon icon={cilDescription} customClassName="nav-icon" />My Payslips</SidebarLink>
+        <SidebarLink to="/change-password"><CIcon icon={cilLockLocked} customClassName="nav-icon" />Change Password</SidebarLink>
+        <SidebarLink to="/about"><CIcon icon={cilInfo} customClassName="nav-icon" />About</SidebarLink>
 
       </CSidebarNav>
     </CSidebar>

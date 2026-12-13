@@ -1,6 +1,8 @@
 package com.hrm.payroll;
 
 import com.hrm.payroll.config.DemoDataSeeder;
+import com.hrm.payroll.entity.Payroll;
+import com.hrm.payroll.enums.PayrollStatus;
 import com.hrm.payroll.repository.EmployeeRepository;
 import com.hrm.payroll.repository.PayrollRepository;
 import com.hrm.payroll.service.EmailService;
@@ -8,6 +10,8 @@ import com.hrm.payroll.support.FullStackTestBase;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.openpdf.text.pdf.PdfReader;
+import org.openpdf.text.pdf.parser.PdfTextExtractor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
@@ -20,6 +24,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.io.IOException;
+import java.time.YearMonth;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -97,6 +104,91 @@ class DemoModeIntegrationTest extends FullStackTestBase {
         assertThat(response.getBody().get("message"))
                 .isEqualTo("This is a read-only demo account. Changes are disabled.");
         assertThat(employeeRepository.count()).isEqualTo(5);
+    }
+
+    private Payroll payslipOf(String mailbox, YearMonth month) {
+        Long employeeId = employeeRepository.findByEmail(mailbox + "@demo.example.test").orElseThrow().getId();
+        return payrollRepository
+                .findByEmployee_IdAndMonthAndYear(employeeId, month.getMonthValue(), month.getYear())
+                .orElseThrow();
+    }
+
+    private ResponseEntity<byte[]> pdf(Long payslipId, String token) {
+        HttpHeaders headers = new HttpHeaders();
+        if (token != null) {
+            headers.setBearerAuth(token);
+        }
+        return rest.exchange("/api/payroll/" + payslipId + "/pdf", HttpMethod.GET,
+                new HttpEntity<>(headers), byte[].class);
+    }
+
+    private static String textOf(byte[] document) throws IOException {
+        try (PdfReader reader = new PdfReader(document)) {
+            return new PdfTextExtractor(reader).getTextFromPage(1);
+        }
+    }
+
+    @Test
+    void anEmployeeDownloadsTheirPaidPayslip() throws IOException {
+        Payroll own = payslipOf("arif", YearMonth.now().minusMonths(1));
+        assertThat(own.getStatus()).isEqualTo(PayrollStatus.PAID);
+
+        ResponseEntity<byte[]> response = pdf(own.getId(), token(DemoDataSeeder.EMPLOYEE_USERNAME, PASSWORD));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_PDF);
+        assertThat(response.getHeaders().getContentDisposition().getFilename()).startsWith("payslip-");
+        assertThat(textOf(response.getBody())).contains("Arif Hossain", "Net pay").doesNotContain("DRAFT");
+    }
+
+    @Test
+    void aDraftIsKeptFromTheEmployeeButHrCanPreviewIt() throws IOException {
+        Payroll draft = payslipOf("arif", YearMonth.now());
+        String employee = token(DemoDataSeeder.EMPLOYEE_USERNAME, PASSWORD);
+
+        assertThat(pdf(draft.getId(), employee).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(call(HttpMethod.GET, "/api/payroll/" + draft.getId(), employee).getStatusCode())
+                .isEqualTo(HttpStatus.CONFLICT);
+        assertThat(call(HttpMethod.GET, "/api/payroll/my", employee).getBody().get("totalElements"))
+                .isEqualTo(1);
+
+        ResponseEntity<byte[]> preview = pdf(draft.getId(), token(DemoDataSeeder.HR_USERNAME, PASSWORD));
+        assertThat(preview.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(textOf(preview.getBody())).contains("DRAFT");
+    }
+
+    @Test
+    void aPayslipPdfIsRefusedToOthers() {
+        Payroll someoneElses = payslipOf("nadia", YearMonth.now().minusMonths(1));
+        String employee = token(DemoDataSeeder.EMPLOYEE_USERNAME, PASSWORD);
+
+        assertThat(pdf(someoneElses.getId(), employee).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(pdf(999_999L, employee).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(pdf(someoneElses.getId(), null).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void theDashboardSummaryIsForHrOnly() {
+        ResponseEntity<Map> summary = call(HttpMethod.GET, "/api/dashboard/summary",
+                token(DemoDataSeeder.HR_USERNAME, PASSWORD));
+
+        assertThat(summary.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat((List<?>) summary.getBody().get("attendance")).hasSize(7);
+        assertThat((List<?>) summary.getBody().get("payroll")).hasSize(6);
+        assertThat(call(HttpMethod.GET, "/api/dashboard/summary",
+                token(DemoDataSeeder.EMPLOYEE_USERNAME, PASSWORD)).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void employeesCanBeSearched() {
+        String hr = token(DemoDataSeeder.HR_USERNAME, PASSWORD);
+
+        assertThat(call(HttpMethod.GET, "/api/employees?search=ARIF", hr).getBody().get("totalElements"))
+                .isEqualTo(1);
+        // A wildcard is text, not a pattern.
+        assertThat(call(HttpMethod.GET, "/api/employees?search=%25", hr).getBody().get("totalElements"))
+                .isEqualTo(0);
     }
 
     @Test

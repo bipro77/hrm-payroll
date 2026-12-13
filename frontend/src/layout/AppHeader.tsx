@@ -12,7 +12,7 @@ import {
   CNavItem,
   CNavLink,
 } from "@coreui/react";
-import { cilMenu } from "@coreui/icons";
+import { cilAccountLogout, cilLockLocked, cilMenu, cilUser } from "@coreui/icons";
 import CIcon from "@coreui/icons-react";
 import { logout } from "../auth/authService";
 import { getAuthSession } from "../auth/authStorage";
@@ -34,7 +34,6 @@ const AppHeader = ({ onSidebarToggle }: AppHeaderProps) => {
   const session = getAuthSession();
   const roleLabel = session ? roleLabels[session.role] : "Unknown";
   const isManager = session !== null && MANAGER_ROLES.includes(session.role);
-  const userLabel = `👤 ${session?.username || "Unknown user"} | ${roleLabel}`;
 
   const handleLogout = async () => {
     try {
@@ -57,7 +56,7 @@ const AppHeader = ({ onSidebarToggle }: AppHeaderProps) => {
           <CIcon icon={cilMenu} size="lg" />
         </CHeaderToggler>
 
-        <CHeaderNav>
+        <CHeaderNav className="d-none d-md-flex">
           <CNavItem>
             <CNavLink to="/dashboard" as={NavLink}>
               Dashboard
@@ -74,16 +73,23 @@ const AppHeader = ({ onSidebarToggle }: AppHeaderProps) => {
 
         <CHeaderNav className="ms-auto align-items-center gap-2">
           <CDropdown variant="nav-item" alignment="end">
-            <CDropdownToggle className="fw-semibold text-body-secondary" caret={false}>
-              {userLabel}
+            <CDropdownToggle
+              className="d-flex align-items-center gap-2 fw-semibold text-body-secondary text-nowrap"
+              caret={false}
+            >
+              <CIcon icon={cilUser} />
+              <span>{session?.username || "Unknown user"}</span>
+              <span className="d-none d-sm-inline">| {roleLabel}</span>
             </CDropdownToggle>
             <CDropdownMenu>
               <CDropdownItem as={NavLink} to="/change-password">
-                🔑 Change Password
+                <CIcon icon={cilLockLocked} className="me-2" />
+                Change Password
               </CDropdownItem>
               <CDropdownDivider />
               <CDropdownItem onClick={handleLogout} style={{ cursor: "pointer" }}>
-                🚪 Logout
+                <CIcon icon={cilAccountLogout} className="me-2" />
+                Logout
               </CDropdownItem>
             </CDropdownMenu>
           </CDropdown>
