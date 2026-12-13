@@ -521,6 +521,6 @@ cd frontend && npm ci && npm run lint && npm test && npm run build
 ## Contact
 
 **Biprojit Mondal**, Full-Stack Developer
-bipro77@gmail.com · [LinkedIn](https://www.linkedin.com/in/bipro77) · [Portfolio](https://bipro77.dev)
+bipro77@gmail.com · [LinkedIn](https://www.linkedin.com/in/biprojitmondal) · [Portfolio](https://bipro77.dev)
 
 Available for freelance projects and full-time roles.
