@@ -44,6 +44,10 @@ function processQueue(error: unknown, token: string | null): void {
   failedQueue = [];
 }
 
+// Used before anyone is signed in: a 401 here is the answer to the request itself,
+// not an expired access token, so there is nothing to refresh.
+const PUBLIC_AUTH_PATHS = ["/auth/login", "/auth/forgot-password", "/auth/reset-password"];
+
 API.interceptors.response.use(
   (response) => response,
   async (error) => {
@@ -56,7 +60,9 @@ API.interceptors.response.use(
     const alreadyRetried = originalRequest._retry;
     const isRefreshCall = originalRequest._skipRefresh;
 
-    if (!is401 || alreadyRetried || isRefreshCall) {
+    const isPublicAuthCall = PUBLIC_AUTH_PATHS.includes(originalRequest.url ?? "");
+
+    if (!is401 || alreadyRetried || isRefreshCall || isPublicAuthCall) {
       return Promise.reject(error);
     }
 

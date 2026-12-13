@@ -60,7 +60,7 @@ class DemoModeIntegrationTest extends FullStackTestBase {
         long employees = employeeRepository.count();
         long payslips = payrollRepository.count();
         assertThat(employees).isEqualTo(5);
-        assertThat(payslips).isEqualTo(5);
+        assertThat(payslips).isEqualTo(10); // last month and this month
 
         seeder.run();
 

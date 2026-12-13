@@ -12,6 +12,7 @@ import com.hrm.payroll.enums.LeaveType;
 import com.hrm.payroll.repository.AttendanceRepository;
 import com.hrm.payroll.repository.EmployeeRepository;
 import com.hrm.payroll.repository.LeaveRepository;
+import com.hrm.payroll.repository.PayrollRepository;
 import com.hrm.payroll.repository.UserRepository;
 import com.hrm.payroll.service.LeaveDayCalculator;
 import com.hrm.payroll.service.PayrollService;
@@ -19,6 +20,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -32,8 +34,9 @@ import java.util.List;
 
 /**
  * Fills an empty demo installation with invented people and records. Active only with the
- * "demo" profile. Does nothing once the demo HR account exists, and writes everything in one
- * transaction so a failure never leaves half a demo behind.
+ * "demo" profile. People and accounts are created once, in one transaction so a failure never
+ * leaves half a demo behind. Attendance and payslips are then topped up at startup and every
+ * night, so the dashboard does not go stale.
  */
 @Slf4j
 @Component
@@ -43,11 +46,14 @@ public class DemoDataSeeder implements CommandLineRunner {
     public static final String HR_USERNAME = "demo.hr";
     public static final String EMPLOYEE_USERNAME = "demo.employee";
     private static final int MIN_PASSWORD_LENGTH = 8;
+    private static final List<String> DEMO_EMAILS = List.of("nadia", "arif", "sumaiya", "imran", "farzana")
+            .stream().map(mailbox -> mailbox + "@demo.example.test").toList();
 
     private final EmployeeRepository employeeRepository;
     private final UserRepository userRepository;
     private final AttendanceRepository attendanceRepository;
     private final LeaveRepository leaveRepository;
+    private final PayrollRepository payrollRepository;
     private final PayrollService payrollService;
     private final LeaveDayCalculator dayCalculator;
     private final PasswordEncoder passwordEncoder;
@@ -57,12 +63,14 @@ public class DemoDataSeeder implements CommandLineRunner {
     public DemoDataSeeder(EmployeeRepository employeeRepository, UserRepository userRepository,
                           AttendanceRepository attendanceRepository, LeaveRepository leaveRepository,
                           PayrollService payrollService, LeaveDayCalculator dayCalculator,
+                          PayrollRepository payrollRepository,
                           PasswordEncoder passwordEncoder, TransactionTemplate transaction,
                           @Value("${demo.password:}") String password) {
         this.employeeRepository = employeeRepository;
         this.userRepository = userRepository;
         this.attendanceRepository = attendanceRepository;
         this.leaveRepository = leaveRepository;
+        this.payrollRepository = payrollRepository;
         this.payrollService = payrollService;
         this.dayCalculator = dayCalculator;
         this.passwordEncoder = passwordEncoder;
@@ -76,11 +84,61 @@ public class DemoDataSeeder implements CommandLineRunner {
             throw new IllegalStateException(
                     "The demo profile needs DEMO_PASSWORD with at least " + MIN_PASSWORD_LENGTH + " characters");
         }
-        if (userRepository.existsByUsername(HR_USERNAME)) {
-            return;
+        if (!userRepository.existsByUsername(HR_USERNAME)) {
+            transaction.executeWithoutResult(status -> seed());
+            log.info("Demo data seeded");
         }
-        transaction.executeWithoutResult(status -> seed());
-        log.info("Demo data seeded");
+        refresh();
+    }
+
+    /**
+     * Fills in attendance up to today and the payslips for last month and this month. Touches only
+     * the invented demo employees and skips whatever already exists.
+     */
+    @Scheduled(cron = "0 5 0 * * *")
+    public void refresh() {
+        transaction.executeWithoutResult(status -> {
+            LocalDate today = LocalDate.now();
+            YearMonth thisMonth = YearMonth.from(today);
+            List<Employee> staff = DEMO_EMAILS.stream()
+                    .flatMap(email -> employeeRepository.findByEmail(email).stream())
+                    .toList();
+
+            for (Employee person : staff) {
+                thisMonth.minusMonths(1).atDay(1).datesUntil(today.plusDays(1))
+                        .filter(dayCalculator::isWorkingDay)
+                        .forEach(day -> topUpAttendance(person, day, today));
+
+                for (YearMonth month : List.of(thisMonth.minusMonths(1), thisMonth)) {
+                    if (!payrollRepository.existsByEmployee_IdAndMonthAndYear(
+                            person.getId(), month.getMonthValue(), month.getYear())) {
+                        generatePayslip(person, month);
+                    }
+                }
+            }
+        });
+    }
+
+    /** Today's record has no check-out yet; it is completed once the day is over. */
+    private void topUpAttendance(Employee person, LocalDate day, LocalDate today) {
+        attendanceRepository.findByEmployee_IdAndAttendanceDate(person.getId(), day).ifPresentOrElse(
+                existing -> {
+                    if (day.isBefore(today) && existing.getStatus() == AttendanceStatus.PRESENT
+                            && existing.getCheckOutTime() == null) {
+                        existing.setCheckOutTime(LocalTime.of(17, 30));
+                        existing.setHoursWorked(8.5);
+                        attendanceRepository.save(existing);
+                    }
+                },
+                () -> attendance(person, day, AttendanceStatus.PRESENT, day.isBefore(today)));
+    }
+
+    private void generatePayslip(Employee person, YearMonth month) {
+        payrollService.generatePayroll(PayrollRequest.builder()
+                .employeeId(person.getId())
+                .month(month.getMonthValue())
+                .year(month.getYear())
+                .build(), HR_USERNAME);
     }
 
     private void seed() {
@@ -122,11 +180,7 @@ public class DemoDataSeeder implements CommandLineRunner {
         }
 
         for (Employee person : staff) {
-            payrollService.generatePayroll(PayrollRequest.builder()
-                    .employeeId(person.getId())
-                    .month(lastMonth.getMonthValue())
-                    .year(lastMonth.getYear())
-                    .build(), HR_USERNAME);
+            generatePayslip(person, lastMonth);
         }
     }
 
@@ -168,14 +222,18 @@ public class DemoDataSeeder implements CommandLineRunner {
     }
 
     private void attendance(Employee employee, LocalDate day, AttendanceStatus status) {
+        attendance(employee, day, status, true);
+    }
+
+    private void attendance(Employee employee, LocalDate day, AttendanceStatus status, boolean dayOver) {
         boolean present = status == AttendanceStatus.PRESENT;
         attendanceRepository.save(Attendance.builder()
                 .employee(employee)
                 .attendanceDate(day)
                 .status(status)
                 .checkInTime(present ? LocalTime.of(9, 0) : null)
-                .checkOutTime(present ? LocalTime.of(17, 30) : null)
-                .hoursWorked(present ? 8.5 : null)
+                .checkOutTime(present && dayOver ? LocalTime.of(17, 30) : null)
+                .hoursWorked(present && dayOver ? 8.5 : null)
                 .build());
     }
 
