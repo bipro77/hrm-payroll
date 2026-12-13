@@ -109,3 +109,9 @@
 .bar-label {
   color: var(--cui-secondary-color);
 }
+
+/* A thin, see-through scrollbar: the browser's default is a white strip on the dark sidebar. */
+.app-sidebar .sidebar-nav {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+}
