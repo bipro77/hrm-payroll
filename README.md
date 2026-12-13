@@ -10,10 +10,13 @@ PayCore is a role-aware HR and payroll platform for small and mid-size businesse
 
 It is built as a modular monolith: one deployable backend, organised by feature and layer, so modules can be split out later if the need arises.
 
+**Live demo:** https://bipro-project.duckdns.org. Choose **Try as HR** or **Try as Employee**. The demo accounts are read-only and all data is fictional; please do not enter a real password.
+
 ---
 
 ## Table of Contents
 
+- [Screenshots](#screenshots)
 - [Features](#features)
 - [Architecture](#architecture)
 - [Tech Stack](#tech-stack)
@@ -32,6 +35,20 @@ It is built as a modular monolith: one deployable backend, organised by feature 
 
 ---
 
+## Screenshots
+
+| Sign in | Dashboard |
+|---|---|
+| ![Sign-in page](docs/screenshots/0-login.png) | ![HR dashboard with attendance and payroll charts](docs/screenshots/1-dashboard.png) |
+
+| Attendance | Payroll |
+|---|---|
+| ![Attendance summary](docs/screenshots/3-attendance.png) | ![Payroll list](docs/screenshots/4-payroll.png) |
+
+<p><img src="docs/screenshots/5-payslip.png" alt="Sample payslip PDF" width="420"></p>
+
+---
+
 ## Features
 
 | Area | Implemented |
@@ -39,10 +56,11 @@ It is built as a modular monolith: one deployable backend, organised by feature 
 | Authentication | JWT access tokens (15 min), refresh-token rotation (7 days) in HttpOnly cookies, logout through a Redis token blacklist |
 | Account security | Login rate limiting with temporary lockout, BCrypt password hashing, change password (revokes all refresh tokens), forgot/reset password by email |
 | Access control | Four ranked roles, URL rules in `SecurityConfig`, method rules via `@PreAuthorize`, rules for who can create which role |
-| Employees | Create, read, update, delete; paginated listing. HR adds an employee and, optionally, their login in one step; the employee gets an email to choose a password. Listing needs `HR_MANAGER`+; an `EMPLOYEE` can read only their own linked record |
+| Employees | Create, read, update, delete; paginated listing with search by name, email or department. HR adds an employee and, optionally, their login in one step; the employee gets an email to choose a password. Listing needs `HR_MANAGER`+; an `EMPLOYEE` can read only their own linked record |
 | Attendance | Check-in and check-out, personal and per-employee summaries, HR override, today's present count. A nightly job records ABSENT (or ON_LEAVE) for working days nobody checked in on |
 | Leave | Apply, approve, reject, cancel (including approved leave before it starts); balance counts working days only; personal history; HR review queue |
-| Payroll | Payslip generation for one employee or in bulk, own and team payslips, status updates, delete |
+| Payroll | Payslip generation for one employee or in bulk, own and team payslips, status updates, delete, PDF download. Employees see only finalised and paid payslips; HR can preview a draft, which is watermarked |
+| Dashboard | Headline counts, attendance for the last 7 days and net payroll for the last 6 months (HR and above) |
 | Errors | Global exception handler returning consistent JSON error bodies |
 
 ---
@@ -63,7 +81,7 @@ It is built as a modular monolith: one deployable backend, organised by feature 
 │     → Services → Repositories (Spring Data JPA)  │
 │                                                  │
 │  Modules: Auth · Employee · Attendance ·         │
-│           Leave · Payroll                        │
+│           Leave · Payroll · Dashboard            │
 └───────────┬─────────────────────────┬────────────┘
             │                         │
     ┌───────▼────────┐        ┌───────▼────────┐
@@ -120,7 +138,7 @@ hrm-payroll/
 │   ├── pom.xml
 │   └── src/
 │       ├── main/java/com/hrm/payroll/
-│       │   ├── controller/   # REST endpoints: auth, employee, attendance, leave, payroll
+│       │   ├── controller/   # REST endpoints: auth, employee, attendance, leave, payroll, dashboard
 │       │   ├── service/      # Service interfaces; impl/ holds implementations
 │       │   ├── entity/       # JPA entities (User, Employee, Attendance, Leave, Payroll, Role, tokens)
 │       │   ├── repository/   # Spring Data repositories
@@ -134,10 +152,13 @@ hrm-payroll/
 ├── frontend/
 │   ├── nginx.conf            # Static hosting and /api proxy
 │   └── src/
+│       ├── theme.css         # Brand colours on top of CoreUI
 │       ├── api/              # Axios client and API calls
 │       ├── auth/             # Session initialisation
 │       ├── routes/           # Routes and ProtectedRoute
 │       ├── layout/           # Sidebar, header, footer, default layout
+│       ├── components/       # Shared pieces: logo, status badge, avatar
+│       ├── utils/            # Money and date formatting
 │       └── views/            # Dashboard, employees, attendance, leave, payroll, auth pages
 ├── docs/                     # Project documentation (in progress)
 ├── docker-compose.yml        # Production-style stack
@@ -274,7 +295,8 @@ VITE_DEMO_PASSWORD=the-same-value-as-DEMO_PASSWORD
 Then `docker compose up -d --build`.
 
 - On first start five invented employees are created with attendance, leave and payslips, plus the accounts `demo.hr` (HR manager) and `demo.employee`.
-- The login page shows **Try as HR** and **Try as Employee**.
+- The login page shows **Try as HR** and **Try as Employee**, with a notice that the data is fictional and a real password must not be entered.
+- Last month's payslips are marked paid, so the demo employee has one to download. The current month stays a draft.
 - The backend rejects every `POST`, `PUT`, `PATCH` and `DELETE` from these accounts with `403` (signing in and out still work), and "forgot password" sends nothing for them. An administrator account listed as a demo account stops the application at startup.
 - The demo password is visible in the built website. That is intended, because the accounts cannot write. Never reuse it anywhere else.
 - The nightly auto-absent job is switched off. Instead, attendance and payslips for the invented employees are topped up at startup and every night.
@@ -322,7 +344,7 @@ The trail is read-only through the API. There is no endpoint to change or delete
 
 | Method | Path | Access | Description |
 |---|---|---|---|
-| GET | `/` | HR_MANAGER+ | Paginated list |
+| GET | `/` | HR_MANAGER+ | Paginated list; `search` matches name, email or department |
 | GET | `/{id}` | HR_MANAGER+, or the employee's own record | Get one employee |
 | POST | `/` | HR_MANAGER+ | Create an employee only (no login account) |
 | POST | `/onboard` | HR_MANAGER+ | Create an employee and, with `createAccount: true`, a login account. The username is the employee's email. The account has no usable password until the employee follows the emailed link. The role defaults to `EMPLOYEE` and must be below the caller's. If the email cannot be sent the employee and account are kept and the response has `invitationSent: false`. |
@@ -423,6 +445,7 @@ Current tests:
 - `PayrollServiceImplTest`, `PayrollRatesTest`: salary calculation, absent and unpaid-leave deductions, configurable rates and their validation, and read auditing
 - `EmployeeOnboardingServiceImplTest`, `EmployeeOnboardingIntegrationTest`: account creation, invitation expiry, mail failure, role limits, and the whole journey over HTTP (HR adds an employee, the employee sets a password from the link, logs in and uses a self-service endpoint)
 - `AttendanceAutoMarkServiceImplTest`, `AttendanceAutoMarkIntegrationTest`: absent and on-leave marking, joining date, weekends and holidays, repeat runs, and the effect on payroll on real PostgreSQL
+- `DemoModeIntegrationTest`: the read-only demo, who may download which payslip PDF, the dashboard summary and employee search
 - `HrmPayrollApplicationTests`: boots the whole application against real PostgreSQL 16 and Redis containers, applies every Flyway migration and validates the schema
 - `LeaveConcurrencyIntegrationTest`: two simultaneous applications cannot overspend the yearly balance (needs real PostgreSQL row locking)
 - `QueryIntegrationTest`: repository queries on real PostgreSQL (attendance filters, audit search, token-family revocation)
@@ -440,6 +463,7 @@ npm run test:watch  # re-runs on every save
 
 The frontend uses [Vitest](https://vitest.dev) and React Testing Library. The tests run in a simulated browser and never call the real backend: the API client is replaced by a stand-in.
 
+- `utils/format.test.ts`, `views/payroll/PayslipDownloadButton.test.tsx`: money and date formats, and the PDF download button
 - `api/errors.test.ts`: the server's own message is shown, an unreachable server and gateway errors (502, 503, 504) are reported as such, other errors use the page's wording
 - `auth/authStorage.test.ts`: the access token stays in memory and never reaches localStorage, only non-sensitive session details are stored, expired or corrupted sessions are dropped, logout clears everything
 - `routes/ProtectedRoute.test.tsx`: signed-out visitors go to the login page, users without the required role go to the dashboard
