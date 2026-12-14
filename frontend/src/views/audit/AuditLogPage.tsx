@@ -21,6 +21,7 @@ import {
   CTableHeaderCell,
   CTableRow,
 } from "@coreui/react";
+import CardTable from "../../components/CardTable";
 
 // ─────────────────────────────────────────────
 // Types (mirror AuditAction / AuditLogResponse on the backend)
@@ -317,47 +318,49 @@ export default function AuditLogPage() {
           </div>
         ) : (
           <>
-            <CTable hover bordered responsive>
-              <CTableHead>
-                <CTableRow>
-                  <CTableHeaderCell>When</CTableHeaderCell>
-                  <CTableHeaderCell>User</CTableHeaderCell>
-                  <CTableHeaderCell>Action</CTableHeaderCell>
-                  <CTableHeaderCell>Record</CTableHeaderCell>
-                  <CTableHeaderCell>Details</CTableHeaderCell>
-                </CTableRow>
-              </CTableHead>
-
-              <CTableBody>
-                {entries.length === 0 ? (
+            <CardTable>
+              <CTable hover bordered responsive>
+                <CTableHead>
                   <CTableRow>
-                    <CTableDataCell colSpan={5} className="text-center text-muted py-4">
-                      No audit entries found
-                    </CTableDataCell>
+                    <CTableHeaderCell>When</CTableHeaderCell>
+                    <CTableHeaderCell>User</CTableHeaderCell>
+                    <CTableHeaderCell>Action</CTableHeaderCell>
+                    <CTableHeaderCell>Record</CTableHeaderCell>
+                    <CTableHeaderCell>Details</CTableHeaderCell>
                   </CTableRow>
-                ) : (
-                  entries.map((entry) => (
-                    <CTableRow key={entry.id}>
-                      <CTableDataCell className="text-nowrap">
-                        {formatTime(entry.occurredAt)}
-                      </CTableDataCell>
-                      <CTableDataCell>{entry.actor}</CTableDataCell>
-                      <CTableDataCell>
-                        <CBadge color={actionColor(entry.action)}>{actionLabel(entry.action)}</CBadge>
-                      </CTableDataCell>
-                      <CTableDataCell className="text-nowrap">
-                        {entry.targetType
-                          ? `${entry.targetType}${entry.targetId ? ` #${entry.targetId}` : ""}`
-                          : "—"}
-                      </CTableDataCell>
-                      <CTableDataCell className="small text-muted">
-                        {entry.details || "—"}
+                </CTableHead>
+
+                <CTableBody>
+                  {entries.length === 0 ? (
+                    <CTableRow>
+                      <CTableDataCell colSpan={5} className="text-center text-muted py-4">
+                        No audit entries found
                       </CTableDataCell>
                     </CTableRow>
-                  ))
-                )}
-              </CTableBody>
-            </CTable>
+                  ) : (
+                    entries.map((entry) => (
+                      <CTableRow key={entry.id}>
+                        <CTableDataCell className="text-nowrap">
+                          {formatTime(entry.occurredAt)}
+                        </CTableDataCell>
+                        <CTableDataCell>{entry.actor}</CTableDataCell>
+                        <CTableDataCell>
+                          <CBadge color={actionColor(entry.action)}>{actionLabel(entry.action)}</CBadge>
+                        </CTableDataCell>
+                        <CTableDataCell className="text-nowrap">
+                          {entry.targetType
+                            ? `${entry.targetType}${entry.targetId ? ` #${entry.targetId}` : ""}`
+                            : "—"}
+                        </CTableDataCell>
+                        <CTableDataCell className="small text-muted">
+                          {entry.details || "—"}
+                        </CTableDataCell>
+                      </CTableRow>
+                    ))
+                  )}
+                </CTableBody>
+              </CTable>
+            </CardTable>
 
             <div className="d-flex justify-content-between align-items-center mt-3">
               <CButton

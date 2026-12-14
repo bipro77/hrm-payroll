@@ -34,6 +34,7 @@ import {
 import PersonName from "../../components/Avatar";
 import StatusBadge from "../../components/StatusBadge";
 import { formatDate } from "../../utils/format";
+import CardTable from "../../components/CardTable";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -516,40 +517,42 @@ export default function AttendancePage() {
           <CSpinner color="primary" />
         ) : (
           <>
-            <CTable hover bordered responsive>
-              <CTableHead>
-                <CTableRow>
-                  <CTableHeaderCell>Date</CTableHeaderCell>
-                  <CTableHeaderCell>Check In</CTableHeaderCell>
-                  <CTableHeaderCell>Check Out</CTableHeaderCell>
-                  <CTableHeaderCell>Hours</CTableHeaderCell>
-                  <CTableHeaderCell>Status</CTableHeaderCell>
-                  <CTableHeaderCell>Notes</CTableHeaderCell>
-                </CTableRow>
-              </CTableHead>
-              <CTableBody>
-                {myRecords.length === 0 ? (
+            <CardTable>
+              <CTable hover bordered responsive>
+                <CTableHead>
                   <CTableRow>
-                    <CTableDataCell colSpan={6} className="text-center text-muted">
-                      No records found
-                    </CTableDataCell>
+                    <CTableHeaderCell>Date</CTableHeaderCell>
+                    <CTableHeaderCell>Check In</CTableHeaderCell>
+                    <CTableHeaderCell>Check Out</CTableHeaderCell>
+                    <CTableHeaderCell>Hours</CTableHeaderCell>
+                    <CTableHeaderCell>Status</CTableHeaderCell>
+                    <CTableHeaderCell>Notes</CTableHeaderCell>
                   </CTableRow>
-                ) : (
-                  myRecords.map((r) => (
-                    <CTableRow key={r.id}>
-                      <CTableDataCell>{formatDate(r.attendanceDate)}</CTableDataCell>
-                      <CTableDataCell>{fmt(r.checkInTime)}</CTableDataCell>
-                      <CTableDataCell>{fmt(r.checkOutTime)}</CTableDataCell>
-                      <CTableDataCell>{r.hoursWorked != null ? `${r.hoursWorked}h` : "—"}</CTableDataCell>
-                      <CTableDataCell>
-                        <StatusBadge status={r.status} />
+                </CTableHead>
+                <CTableBody>
+                  {myRecords.length === 0 ? (
+                    <CTableRow>
+                      <CTableDataCell colSpan={6} className="text-center text-muted">
+                        No records found
                       </CTableDataCell>
-                      <CTableDataCell>{r.notes || "—"}</CTableDataCell>
                     </CTableRow>
-                  ))
-                )}
-              </CTableBody>
-            </CTable>
+                  ) : (
+                    myRecords.map((r) => (
+                      <CTableRow key={r.id}>
+                        <CTableDataCell>{formatDate(r.attendanceDate)}</CTableDataCell>
+                        <CTableDataCell>{fmt(r.checkInTime)}</CTableDataCell>
+                        <CTableDataCell>{fmt(r.checkOutTime)}</CTableDataCell>
+                        <CTableDataCell>{r.hoursWorked != null ? `${r.hoursWorked}h` : "—"}</CTableDataCell>
+                        <CTableDataCell>
+                          <StatusBadge status={r.status} />
+                        </CTableDataCell>
+                        <CTableDataCell>{r.notes || "—"}</CTableDataCell>
+                      </CTableRow>
+                    ))
+                  )}
+                </CTableBody>
+              </CTable>
+            </CardTable>
 
             <div className="d-flex justify-content-between mt-2">
               <CButton color="secondary" disabled={myPage === 0} onClick={() => setMyPage((p) => p - 1)}>
@@ -633,52 +636,54 @@ export default function AttendancePage() {
           <CSpinner color="primary" />
         ) : (
           <>
-            <CTable hover bordered responsive>
-              <CTableHead>
-                <CTableRow>
-                  <CTableHeaderCell>Employee</CTableHeaderCell>
-                  <CTableHeaderCell>Date</CTableHeaderCell>
-                  <CTableHeaderCell>Check In</CTableHeaderCell>
-                  <CTableHeaderCell>Check Out</CTableHeaderCell>
-                  <CTableHeaderCell>Hours</CTableHeaderCell>
-                  <CTableHeaderCell>Status</CTableHeaderCell>
-                  <CTableHeaderCell>Notes</CTableHeaderCell>
-                  <CTableHeaderCell>Actions</CTableHeaderCell>
-                </CTableRow>
-              </CTableHead>
-              <CTableBody>
-                {allRecords.length === 0 ? (
+            <CardTable>
+              <CTable hover bordered responsive>
+                <CTableHead>
                   <CTableRow>
-                    <CTableDataCell colSpan={8} className="text-center text-muted">
-                      No records found
-                    </CTableDataCell>
+                    <CTableHeaderCell>Employee</CTableHeaderCell>
+                    <CTableHeaderCell>Date</CTableHeaderCell>
+                    <CTableHeaderCell>Check In</CTableHeaderCell>
+                    <CTableHeaderCell>Check Out</CTableHeaderCell>
+                    <CTableHeaderCell>Hours</CTableHeaderCell>
+                    <CTableHeaderCell>Status</CTableHeaderCell>
+                    <CTableHeaderCell>Notes</CTableHeaderCell>
+                    <CTableHeaderCell>Actions</CTableHeaderCell>
                   </CTableRow>
-                ) : (
-                  allRecords.map((r) => (
-                    <CTableRow key={r.id}>
-                      <CTableDataCell><PersonName name={r.employeeName} /></CTableDataCell>
-                      <CTableDataCell>{formatDate(r.attendanceDate)}</CTableDataCell>
-                      <CTableDataCell>{fmt(r.checkInTime)}</CTableDataCell>
-                      <CTableDataCell>{fmt(r.checkOutTime)}</CTableDataCell>
-                      <CTableDataCell>{r.hoursWorked != null ? `${r.hoursWorked}h` : "—"}</CTableDataCell>
-                      <CTableDataCell>
-                        <StatusBadge status={r.status} />
-                      </CTableDataCell>
-                      <CTableDataCell>{r.notes || "—"}</CTableDataCell>
-                      <CTableDataCell>
-                        <CButton
-                          size="sm"
-                          color="primary"
-                          onClick={() => openOverrideEdit(r)}
-                        >
-                          Edit
-                        </CButton>
+                </CTableHead>
+                <CTableBody>
+                  {allRecords.length === 0 ? (
+                    <CTableRow>
+                      <CTableDataCell colSpan={8} className="text-center text-muted">
+                        No records found
                       </CTableDataCell>
                     </CTableRow>
-                  ))
-                )}
-              </CTableBody>
-            </CTable>
+                  ) : (
+                    allRecords.map((r) => (
+                      <CTableRow key={r.id}>
+                        <CTableDataCell><PersonName name={r.employeeName} /></CTableDataCell>
+                        <CTableDataCell>{formatDate(r.attendanceDate)}</CTableDataCell>
+                        <CTableDataCell>{fmt(r.checkInTime)}</CTableDataCell>
+                        <CTableDataCell>{fmt(r.checkOutTime)}</CTableDataCell>
+                        <CTableDataCell>{r.hoursWorked != null ? `${r.hoursWorked}h` : "—"}</CTableDataCell>
+                        <CTableDataCell>
+                          <StatusBadge status={r.status} />
+                        </CTableDataCell>
+                        <CTableDataCell>{r.notes || "—"}</CTableDataCell>
+                        <CTableDataCell>
+                          <CButton
+                            size="sm"
+                            color="primary"
+                            onClick={() => openOverrideEdit(r)}
+                          >
+                            Edit
+                          </CButton>
+                        </CTableDataCell>
+                      </CTableRow>
+                    ))
+                  )}
+                </CTableBody>
+              </CTable>
+            </CardTable>
 
             <div className="d-flex justify-content-between mt-2">
               <CButton color="secondary" disabled={allPage === 0} onClick={() => setAllPage((p) => p - 1)}>

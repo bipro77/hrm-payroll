@@ -27,6 +27,7 @@ import { formatDate } from "../../utils/format";
 import DashboardCharts, { type DashboardSummary } from "./DashboardCharts";
 import { getAuthSession, getRole } from "../../auth/authStorage";
 import type { Role } from "../../auth/types";
+import CardTable from "../../components/CardTable";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -70,7 +71,7 @@ interface StatCardProps {
 function StatCard({ title, value, icon, color, loading }: StatCardProps) {
   return (
     <CCard className="h-100 border-0 shadow-sm">
-      <CCardBody className="d-flex align-items-center gap-3 p-4">
+      <CCardBody className="d-flex flex-column flex-sm-row align-items-center text-center text-sm-start gap-2 gap-sm-3 p-3 p-sm-4">
         <div
           className={`d-flex align-items-center justify-content-center rounded-3 bg-${color} bg-opacity-10`}
           style={{ width: 56, height: 56, flexShrink: 0 }}
@@ -175,7 +176,7 @@ const DashboardPage = () => {
       {/* ── Stat Cards (managers only) ───────────────────────── */}
       {isManager && (
         <CRow className="g-3 mb-4">
-          <CCol xs={12} sm={6} xl={3}>
+          <CCol xs={6} xl={3}>
             <StatCard
               title="Total Employees"
               value={stats?.totalEmployees ?? 0}
@@ -184,7 +185,7 @@ const DashboardPage = () => {
               loading={statsLoading}
             />
           </CCol>
-          <CCol xs={12} sm={6} xl={3}>
+          <CCol xs={6} xl={3}>
             <StatCard
               title="Present Today"
               value={
@@ -197,7 +198,7 @@ const DashboardPage = () => {
               loading={statsLoading}
             />
           </CCol>
-          <CCol xs={12} sm={6} xl={3}>
+          <CCol xs={6} xl={3}>
             <StatCard
               title="Pending Leaves"
               value={stats?.pendingLeaves ?? 0}
@@ -206,7 +207,7 @@ const DashboardPage = () => {
               loading={statsLoading}
             />
           </CCol>
-          <CCol xs={12} sm={6} xl={3}>
+          <CCol xs={6} xl={3}>
             <StatCard
               title="Payslips This Month"
               value={stats?.payrollThisMonth ?? 0}
@@ -247,32 +248,34 @@ const DashboardPage = () => {
                     No leave requests found.
                   </p>
                 ) : (
-                  <div className="table-responsive">
-                    <table className="table table-hover mb-0">
-                      <thead className="table-light">
-                        <tr>
-                          <th className="ps-4">Employee</th>
-                          <th>Type</th>
-                          <th>From</th>
-                          <th>To</th>
-                          <th>Status</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {recentLeaves.map((leave) => (
-                          <tr key={leave.id}>
-                            <td className="ps-4 fw-medium text-nowrap"><PersonName name={leave.employeeName} /></td>
-                            <td className="text-body-secondary">{leave.leaveType}</td>
-                            <td className="text-body-secondary">{formatDate(leave.startDate)}</td>
-                            <td className="text-body-secondary">{formatDate(leave.endDate)}</td>
-                            <td>
-                              <StatusBadge status={leave.status} />
-                            </td>
+                  <CardTable>
+                    <div className="table-responsive">
+                      <table className="table table-hover mb-0">
+                        <thead className="table-light">
+                          <tr>
+                            <th className="ps-4">Employee</th>
+                            <th>Type</th>
+                            <th>From</th>
+                            <th>To</th>
+                            <th>Status</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                        </thead>
+                        <tbody>
+                          {recentLeaves.map((leave) => (
+                            <tr key={leave.id}>
+                              <td className="ps-4 fw-medium text-nowrap"><PersonName name={leave.employeeName} /></td>
+                              <td className="text-body-secondary">{leave.leaveType}</td>
+                              <td className="text-body-secondary">{formatDate(leave.startDate)}</td>
+                              <td className="text-body-secondary">{formatDate(leave.endDate)}</td>
+                              <td>
+                                <StatusBadge status={leave.status} />
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </CardTable>
                 )}
               </CCardBody>
             </CCard>

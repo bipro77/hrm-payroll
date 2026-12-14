@@ -30,6 +30,7 @@ import { cilCheckCircle, cilXCircle } from "@coreui/icons";
 import StatusBadge from "../../components/StatusBadge";
 import { formatDate } from "../../utils/format";
 import PersonName from "../../components/Avatar";
+import CardTable from "../../components/CardTable";
 
 // ─────────────────────────────────────────────
 // Types
@@ -244,89 +245,91 @@ export default function LeavePage() {
             </div>
           ) : (
             <>
-              <CTable hover bordered responsive>
-                <CTableHead>
-                  <CTableRow>
-                    <CTableHeaderCell>#</CTableHeaderCell>
-                    <CTableHeaderCell>Employee</CTableHeaderCell>
-                    <CTableHeaderCell>Type</CTableHeaderCell>
-                    <CTableHeaderCell>From</CTableHeaderCell>
-                    <CTableHeaderCell>To</CTableHeaderCell>
-                    <CTableHeaderCell>Days</CTableHeaderCell>
-                    <CTableHeaderCell>Status</CTableHeaderCell>
-                    <CTableHeaderCell>Applied At</CTableHeaderCell>
-                    <CTableHeaderCell>Reviewed By</CTableHeaderCell>
-                    <CTableHeaderCell>Remarks</CTableHeaderCell>
-                    <CTableHeaderCell>Actions</CTableHeaderCell>
-                  </CTableRow>
-                </CTableHead>
-
-                <CTableBody>
-                  {leaves.length === 0 ? (
+              <CardTable>
+                <CTable hover bordered responsive>
+                  <CTableHead>
                     <CTableRow>
-                      <CTableDataCell
-                        colSpan={11}
-                        className="text-center text-muted py-4"
-                      >
-                        No leave requests found
-                      </CTableDataCell>
+                      <CTableHeaderCell>#</CTableHeaderCell>
+                      <CTableHeaderCell>Employee</CTableHeaderCell>
+                      <CTableHeaderCell>Type</CTableHeaderCell>
+                      <CTableHeaderCell>From</CTableHeaderCell>
+                      <CTableHeaderCell>To</CTableHeaderCell>
+                      <CTableHeaderCell>Days</CTableHeaderCell>
+                      <CTableHeaderCell>Status</CTableHeaderCell>
+                      <CTableHeaderCell>Applied At</CTableHeaderCell>
+                      <CTableHeaderCell>Reviewed By</CTableHeaderCell>
+                      <CTableHeaderCell>Remarks</CTableHeaderCell>
+                      <CTableHeaderCell>Actions</CTableHeaderCell>
                     </CTableRow>
-                  ) : (
-                    leaves.map((leave) => (
-                      <CTableRow key={leave.id}>
-                        <CTableDataCell>{leave.id}</CTableDataCell>
-                        <CTableDataCell><PersonName name={leave.employeeName} /></CTableDataCell>
-                        <CTableDataCell>
-                          {LEAVE_TYPE_LABELS[leave.leaveType]}
-                        </CTableDataCell>
-                        <CTableDataCell>{formatDate(leave.startDate)}</CTableDataCell>
-                        <CTableDataCell>{formatDate(leave.endDate)}</CTableDataCell>
-                        <CTableDataCell>
-                          {countDays(leave.startDate, leave.endDate)}
-                        </CTableDataCell>
-                        <CTableDataCell>
-                          <StatusBadge status={leave.status} />
-                        </CTableDataCell>
-                        <CTableDataCell>{formatDate(leave.appliedAt)}</CTableDataCell>
-                        <CTableDataCell className="text-muted small">
-                          {leave.reviewedByUsername || "—"}
-                        </CTableDataCell>
+                  </CTableHead>
+
+                  <CTableBody>
+                    {leaves.length === 0 ? (
+                      <CTableRow>
                         <CTableDataCell
-                          className="text-muted small"
-                          style={{ maxWidth: 150, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-                          title={leave.reviewRemarks}
+                          colSpan={11}
+                          className="text-center text-muted py-4"
                         >
-                          {leave.reviewRemarks || "—"}
-                        </CTableDataCell>
-                        <CTableDataCell>
-                          {leave.status === "PENDING" && (
-                            <div className="d-flex gap-1">
-                              <CButton
-                                size="sm"
-                                color="success"
-                                variant="outline"
-                                title="Approve"
-                                onClick={() => openReview(leave, "approve")}
-                              >
-                                <CIcon icon={cilCheckCircle} />
-                              </CButton>
-                              <CButton
-                                size="sm"
-                                color="danger"
-                                variant="outline"
-                                title="Reject"
-                                onClick={() => openReview(leave, "reject")}
-                              >
-                                <CIcon icon={cilXCircle} />
-                              </CButton>
-                            </div>
-                          )}
+                          No leave requests found
                         </CTableDataCell>
                       </CTableRow>
-                    ))
-                  )}
-                </CTableBody>
-              </CTable>
+                    ) : (
+                      leaves.map((leave) => (
+                        <CTableRow key={leave.id}>
+                          <CTableDataCell>{leave.id}</CTableDataCell>
+                          <CTableDataCell><PersonName name={leave.employeeName} /></CTableDataCell>
+                          <CTableDataCell>
+                            {LEAVE_TYPE_LABELS[leave.leaveType]}
+                          </CTableDataCell>
+                          <CTableDataCell>{formatDate(leave.startDate)}</CTableDataCell>
+                          <CTableDataCell>{formatDate(leave.endDate)}</CTableDataCell>
+                          <CTableDataCell>
+                            {countDays(leave.startDate, leave.endDate)}
+                          </CTableDataCell>
+                          <CTableDataCell>
+                            <StatusBadge status={leave.status} />
+                          </CTableDataCell>
+                          <CTableDataCell>{formatDate(leave.appliedAt)}</CTableDataCell>
+                          <CTableDataCell className="text-muted small">
+                            {leave.reviewedByUsername || "—"}
+                          </CTableDataCell>
+                          <CTableDataCell
+                            className="text-muted small"
+                            style={{ maxWidth: 150, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                            title={leave.reviewRemarks}
+                          >
+                            {leave.reviewRemarks || "—"}
+                          </CTableDataCell>
+                          <CTableDataCell>
+                            {leave.status === "PENDING" && (
+                              <div className="d-flex gap-1">
+                                <CButton
+                                  size="sm"
+                                  color="success"
+                                  variant="outline"
+                                  title="Approve"
+                                  onClick={() => openReview(leave, "approve")}
+                                >
+                                  <CIcon icon={cilCheckCircle} />
+                                </CButton>
+                                <CButton
+                                  size="sm"
+                                  color="danger"
+                                  variant="outline"
+                                  title="Reject"
+                                  onClick={() => openReview(leave, "reject")}
+                                >
+                                  <CIcon icon={cilXCircle} />
+                                </CButton>
+                              </div>
+                            )}
+                          </CTableDataCell>
+                        </CTableRow>
+                      ))
+                    )}
+                  </CTableBody>
+                </CTable>
+              </CardTable>
 
               {/* Pagination */}
               <div className="d-flex justify-content-between align-items-center mt-3">
