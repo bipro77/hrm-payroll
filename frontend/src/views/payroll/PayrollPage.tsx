@@ -32,6 +32,7 @@ import { cilPencil, cilTrash, cilSearch } from "@coreui/icons";
 import PayslipDownloadButton from "./PayslipDownloadButton";
 import StatusBadge from "../../components/StatusBadge";
 import { formatMoney } from "../../utils/format";
+import CardTable from "../../components/CardTable";
 
 // ─────────────────────────────────────────────
 // Types
@@ -353,7 +354,7 @@ export default function PayrollPage() {
 
           {/* ── Filters ── */}
           <CRow className="mb-3 g-2 align-items-end">
-            <CCol xs={12} sm={6} md={2}>
+            <CCol xs={6} md={2}>
               <CFormLabel className="mb-1">Month</CFormLabel>
               <CFormSelect value={filterMonth} onChange={(e) => setFilterMonth(e.target.value)}>
                 <option value="">All</option>
@@ -363,7 +364,7 @@ export default function PayrollPage() {
               </CFormSelect>
             </CCol>
 
-            <CCol xs={12} sm={6} md={2}>
+            <CCol xs={6} md={2}>
               <CFormLabel className="mb-1">Year</CFormLabel>
               <CFormInput
                 type="number"
@@ -410,86 +411,88 @@ export default function PayrollPage() {
             </div>
           ) : (
             <>
-              <CTable hover bordered responsive>
-                <CTableHead>
-                  <CTableRow>
-                    <CTableHeaderCell>#</CTableHeaderCell>
-                    <CTableHeaderCell>Employee</CTableHeaderCell>
-                    <CTableHeaderCell>Department</CTableHeaderCell>
-                    <CTableHeaderCell>Period</CTableHeaderCell>
-                    <CTableHeaderCell className="text-end">Gross</CTableHeaderCell>
-                    <CTableHeaderCell className="text-end">Deductions</CTableHeaderCell>
-                    <CTableHeaderCell className="text-end">Net Pay</CTableHeaderCell>
-                    <CTableHeaderCell>Status</CTableHeaderCell>
-                    <CTableHeaderCell>Actions</CTableHeaderCell>
-                  </CTableRow>
-                </CTableHead>
-
-                <CTableBody>
-                  {payrolls.length === 0 ? (
+              <CardTable>
+                <CTable hover bordered responsive>
+                  <CTableHead>
                     <CTableRow>
-                      <CTableDataCell colSpan={9} className="text-center text-muted py-4">
-                        No payroll records found
-                      </CTableDataCell>
+                      <CTableHeaderCell>#</CTableHeaderCell>
+                      <CTableHeaderCell>Employee</CTableHeaderCell>
+                      <CTableHeaderCell>Department</CTableHeaderCell>
+                      <CTableHeaderCell>Period</CTableHeaderCell>
+                      <CTableHeaderCell className="text-end">Gross</CTableHeaderCell>
+                      <CTableHeaderCell className="text-end">Deductions</CTableHeaderCell>
+                      <CTableHeaderCell className="text-end">Net Pay</CTableHeaderCell>
+                      <CTableHeaderCell>Status</CTableHeaderCell>
+                      <CTableHeaderCell>Actions</CTableHeaderCell>
                     </CTableRow>
-                  ) : (
-                    payrolls.map((p) => (
-                      <CTableRow key={p.id}>
-                        <CTableDataCell>{p.id}</CTableDataCell>
-                        <CTableDataCell>{p.employeeName}</CTableDataCell>
-                        <CTableDataCell>{p.employeeDepartment || "—"}</CTableDataCell>
-                        <CTableDataCell>{monthLabel(p.month, p.year)}</CTableDataCell>
-                        <CTableDataCell className="text-end">{formatMoney(p.grossSalary)}</CTableDataCell>
-                        <CTableDataCell className="text-end">{formatMoney(p.totalDeductions)}</CTableDataCell>
-                        <CTableDataCell className="text-end"><strong>{formatMoney(p.netSalary)}</strong></CTableDataCell>
-                        <CTableDataCell>
-                          <StatusBadge status={p.status} />
-                        </CTableDataCell>
-                        <CTableDataCell>
-                          {/* View detail */}
-                          <CButton
-                            size="sm"
-                            color="info"
-                            variant="outline"
-                            className="me-1"
-                            title="View payslip"
-                            onClick={() => viewDetail(p)}
-                          >
-                            <CIcon icon={cilSearch} />
-                          </CButton>
+                  </CTableHead>
 
-                          {/* Update status — HR+, not yet PAID */}
-                          {isHR && p.status !== "PAID" && (
-                            <CButton
-                              size="sm"
-                              color="warning"
-                              variant="outline"
-                              className="me-1"
-                              title="Update status"
-                              onClick={() => openStatusUpdate(p)}
-                            >
-                              <CIcon icon={cilPencil} />
-                            </CButton>
-                          )}
-
-                          {/* Delete — Admin+, DRAFT only */}
-                          {isAdmin && p.status === "DRAFT" && (
-                            <CButton
-                              size="sm"
-                              color="danger"
-                              variant="outline"
-                              title="Delete"
-                              onClick={() => handleDelete(p)}
-                            >
-                              <CIcon icon={cilTrash} />
-                            </CButton>
-                          )}
+                  <CTableBody>
+                    {payrolls.length === 0 ? (
+                      <CTableRow>
+                        <CTableDataCell colSpan={9} className="text-center text-muted py-4">
+                          No payroll records found
                         </CTableDataCell>
                       </CTableRow>
-                    ))
-                  )}
-                </CTableBody>
-              </CTable>
+                    ) : (
+                      payrolls.map((p) => (
+                        <CTableRow key={p.id}>
+                          <CTableDataCell>{p.id}</CTableDataCell>
+                          <CTableDataCell>{p.employeeName}</CTableDataCell>
+                          <CTableDataCell>{p.employeeDepartment || "—"}</CTableDataCell>
+                          <CTableDataCell>{monthLabel(p.month, p.year)}</CTableDataCell>
+                          <CTableDataCell className="text-end">{formatMoney(p.grossSalary)}</CTableDataCell>
+                          <CTableDataCell className="text-end">{formatMoney(p.totalDeductions)}</CTableDataCell>
+                          <CTableDataCell className="text-end"><strong>{formatMoney(p.netSalary)}</strong></CTableDataCell>
+                          <CTableDataCell>
+                            <StatusBadge status={p.status} />
+                          </CTableDataCell>
+                          <CTableDataCell>
+                            {/* View detail */}
+                            <CButton
+                              size="sm"
+                              color="info"
+                              variant="outline"
+                              className="me-1"
+                              title="View payslip"
+                              onClick={() => viewDetail(p)}
+                            >
+                              <CIcon icon={cilSearch} />
+                            </CButton>
+
+                            {/* Update status — HR+, not yet PAID */}
+                            {isHR && p.status !== "PAID" && (
+                              <CButton
+                                size="sm"
+                                color="warning"
+                                variant="outline"
+                                className="me-1"
+                                title="Update status"
+                                onClick={() => openStatusUpdate(p)}
+                              >
+                                <CIcon icon={cilPencil} />
+                              </CButton>
+                            )}
+
+                            {/* Delete — Admin+, DRAFT only */}
+                            {isAdmin && p.status === "DRAFT" && (
+                              <CButton
+                                size="sm"
+                                color="danger"
+                                variant="outline"
+                                title="Delete"
+                                onClick={() => handleDelete(p)}
+                              >
+                                <CIcon icon={cilTrash} />
+                              </CButton>
+                            )}
+                          </CTableDataCell>
+                        </CTableRow>
+                      ))
+                    )}
+                  </CTableBody>
+                </CTable>
+              </CardTable>
 
               {/* Pagination */}
               <div className="d-flex justify-content-between align-items-center mt-3">

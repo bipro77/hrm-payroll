@@ -115,3 +115,61 @@
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
 }
+
+/* Phones: a wide table would hide its last columns, so each row becomes a card. */
+@media (max-width: 767.98px) {
+  .card-table .table-responsive {
+    overflow: visible;
+  }
+
+  .card-table table,
+  .card-table tbody,
+  .card-table tr {
+    display: block;
+    width: 100%;
+  }
+
+  .card-table thead {
+    display: none;
+  }
+
+  .card-table tbody tr {
+    margin-bottom: 0.75rem;
+    padding: 0.25rem 0.75rem;
+    border: 1px solid var(--cui-border-color);
+    border-radius: 0.5rem;
+  }
+
+  .card-table tbody td {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    column-gap: 0.25rem;
+    /* !important: some cells set their own width, wrapping or padding for the wide table. */
+    max-width: none !important;
+    padding: 0.35rem 0 !important;
+    border: 0;
+    white-space: normal !important;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+
+  .card-table tbody td[data-label]::before {
+    content: attr(data-label);
+    margin-right: auto;
+    padding-right: 0.75rem;
+    color: var(--cui-secondary-color);
+    font-weight: 600;
+    text-align: left;
+  }
+
+  .card-table tbody td[colspan] {
+    justify-content: center;
+    text-align: center;
+  }
+
+  .card-table tbody td:empty {
+    display: none;
+  }
+}

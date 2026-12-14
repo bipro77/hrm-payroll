@@ -26,6 +26,7 @@ import {
 } from "@coreui/react";
 import StatusBadge from "../../components/StatusBadge";
 import { formatDate } from "../../utils/format";
+import CardTable from "../../components/CardTable";
 
 // ─────────────────────────────────────────────
 // Types
@@ -209,70 +210,72 @@ export default function MyLeavesPage() {
             </div>
           ) : (
             <>
-              <CTable hover bordered responsive>
-                <CTableHead>
-                  <CTableRow>
-                    <CTableHeaderCell>Type</CTableHeaderCell>
-                    <CTableHeaderCell>From</CTableHeaderCell>
-                    <CTableHeaderCell>To</CTableHeaderCell>
-                    <CTableHeaderCell>Days</CTableHeaderCell>
-                    <CTableHeaderCell>Reason</CTableHeaderCell>
-                    <CTableHeaderCell>Status</CTableHeaderCell>
-                    <CTableHeaderCell>Applied At</CTableHeaderCell>
-                    <CTableHeaderCell>Remarks</CTableHeaderCell>
-                    <CTableHeaderCell>Action</CTableHeaderCell>
-                  </CTableRow>
-                </CTableHead>
-
-                <CTableBody>
-                  {leaves.length === 0 ? (
+              <CardTable>
+                <CTable hover bordered responsive>
+                  <CTableHead>
                     <CTableRow>
-                      <CTableDataCell colSpan={9} className="text-center text-muted py-4">
-                        No leave requests found
-                      </CTableDataCell>
+                      <CTableHeaderCell>Type</CTableHeaderCell>
+                      <CTableHeaderCell>From</CTableHeaderCell>
+                      <CTableHeaderCell>To</CTableHeaderCell>
+                      <CTableHeaderCell>Days</CTableHeaderCell>
+                      <CTableHeaderCell>Reason</CTableHeaderCell>
+                      <CTableHeaderCell>Status</CTableHeaderCell>
+                      <CTableHeaderCell>Applied At</CTableHeaderCell>
+                      <CTableHeaderCell>Remarks</CTableHeaderCell>
+                      <CTableHeaderCell>Action</CTableHeaderCell>
                     </CTableRow>
-                  ) : (
-                    leaves.map((leave) => (
-                      <CTableRow key={leave.id}>
-                        <CTableDataCell>
-                          {LEAVE_TYPE_LABELS[leave.leaveType]}
-                        </CTableDataCell>
-                        <CTableDataCell>{formatDate(leave.startDate)}</CTableDataCell>
-                        <CTableDataCell>{formatDate(leave.endDate)}</CTableDataCell>
-                        <CTableDataCell>
-                          {countDays(leave.startDate, leave.endDate)}
-                        </CTableDataCell>
-                        <CTableDataCell
-                          style={{ maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-                          title={leave.reason}
-                        >
-                          {leave.reason}
-                        </CTableDataCell>
-                        <CTableDataCell>
-                          <StatusBadge status={leave.status} />
-                        </CTableDataCell>
-                        <CTableDataCell>{formatDate(leave.appliedAt)}</CTableDataCell>
-                        <CTableDataCell className="text-muted small">
-                          {leave.reviewRemarks || "—"}
-                        </CTableDataCell>
-                        <CTableDataCell>
-                          {leave.status === "PENDING" && (
-                            <CButton
-                              size="sm"
-                              color="danger"
-                              variant="outline"
-                              disabled={cancellingId === leave.id}
-                              onClick={() => handleCancel(leave)}
-                            >
-                              {cancellingId === leave.id ? "Cancelling..." : "Cancel"}
-                            </CButton>
-                          )}
+                  </CTableHead>
+
+                  <CTableBody>
+                    {leaves.length === 0 ? (
+                      <CTableRow>
+                        <CTableDataCell colSpan={9} className="text-center text-muted py-4">
+                          No leave requests found
                         </CTableDataCell>
                       </CTableRow>
-                    ))
-                  )}
-                </CTableBody>
-              </CTable>
+                    ) : (
+                      leaves.map((leave) => (
+                        <CTableRow key={leave.id}>
+                          <CTableDataCell>
+                            {LEAVE_TYPE_LABELS[leave.leaveType]}
+                          </CTableDataCell>
+                          <CTableDataCell>{formatDate(leave.startDate)}</CTableDataCell>
+                          <CTableDataCell>{formatDate(leave.endDate)}</CTableDataCell>
+                          <CTableDataCell>
+                            {countDays(leave.startDate, leave.endDate)}
+                          </CTableDataCell>
+                          <CTableDataCell
+                            style={{ maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                            title={leave.reason}
+                          >
+                            {leave.reason}
+                          </CTableDataCell>
+                          <CTableDataCell>
+                            <StatusBadge status={leave.status} />
+                          </CTableDataCell>
+                          <CTableDataCell>{formatDate(leave.appliedAt)}</CTableDataCell>
+                          <CTableDataCell className="text-muted small">
+                            {leave.reviewRemarks || "—"}
+                          </CTableDataCell>
+                          <CTableDataCell>
+                            {leave.status === "PENDING" && (
+                              <CButton
+                                size="sm"
+                                color="danger"
+                                variant="outline"
+                                disabled={cancellingId === leave.id}
+                                onClick={() => handleCancel(leave)}
+                              >
+                                {cancellingId === leave.id ? "Cancelling..." : "Cancel"}
+                              </CButton>
+                            )}
+                          </CTableDataCell>
+                        </CTableRow>
+                      ))
+                    )}
+                  </CTableBody>
+                </CTable>
+              </CardTable>
 
               {/* Pagination */}
               <div className="d-flex justify-content-between align-items-center mt-3">

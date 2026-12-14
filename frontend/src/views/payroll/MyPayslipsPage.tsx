@@ -26,6 +26,7 @@ import { cilSearch } from "@coreui/icons";
 import PayslipDownloadButton from "./PayslipDownloadButton";
 import StatusBadge from "../../components/StatusBadge";
 import { formatMoney } from "../../utils/format";
+import CardTable from "../../components/CardTable";
 
 // ─────────────────────────────────────────────
 // Types
@@ -168,51 +169,53 @@ export default function MyPayslipsPage() {
             </div>
           ) : (
             <>
-              <CTable hover bordered responsive>
-                <CTableHead>
-                  <CTableRow>
-                    <CTableHeaderCell>Period</CTableHeaderCell>
-                    <CTableHeaderCell className="text-end">Gross</CTableHeaderCell>
-                    <CTableHeaderCell className="text-end">Deductions</CTableHeaderCell>
-                    <CTableHeaderCell className="text-end">Net Pay</CTableHeaderCell>
-                    <CTableHeaderCell>Status</CTableHeaderCell>
-                    <CTableHeaderCell>View</CTableHeaderCell>
-                  </CTableRow>
-                </CTableHead>
-
-                <CTableBody>
-                  {payslips.length === 0 ? (
+              <CardTable>
+                <CTable hover bordered responsive>
+                  <CTableHead>
                     <CTableRow>
-                      <CTableDataCell colSpan={6} className="text-center text-muted py-4">
-                        No payslips found
-                      </CTableDataCell>
+                      <CTableHeaderCell>Period</CTableHeaderCell>
+                      <CTableHeaderCell className="text-end">Gross</CTableHeaderCell>
+                      <CTableHeaderCell className="text-end">Deductions</CTableHeaderCell>
+                      <CTableHeaderCell className="text-end">Net Pay</CTableHeaderCell>
+                      <CTableHeaderCell>Status</CTableHeaderCell>
+                      <CTableHeaderCell>View</CTableHeaderCell>
                     </CTableRow>
-                  ) : (
-                    payslips.map((p) => (
-                      <CTableRow key={p.id}>
-                        <CTableDataCell>{monthLabel(p.month, p.year)}</CTableDataCell>
-                        <CTableDataCell className="text-end">{formatMoney(p.grossSalary)}</CTableDataCell>
-                        <CTableDataCell className="text-end">{formatMoney(p.totalDeductions)}</CTableDataCell>
-                        <CTableDataCell className="text-end"><strong>{formatMoney(p.netSalary)}</strong></CTableDataCell>
-                        <CTableDataCell>
-                          <StatusBadge status={p.status} />
-                        </CTableDataCell>
-                        <CTableDataCell>
-                          <CButton
-                            size="sm"
-                            color="primary"
-                            variant="outline"
-                            title="View payslip"
-                            onClick={() => viewDetail(p)}
-                          >
-                            <CIcon icon={cilSearch} />
-                          </CButton>
+                  </CTableHead>
+
+                  <CTableBody>
+                    {payslips.length === 0 ? (
+                      <CTableRow>
+                        <CTableDataCell colSpan={6} className="text-center text-muted py-4">
+                          No payslips found
                         </CTableDataCell>
                       </CTableRow>
-                    ))
-                  )}
-                </CTableBody>
-              </CTable>
+                    ) : (
+                      payslips.map((p) => (
+                        <CTableRow key={p.id}>
+                          <CTableDataCell>{monthLabel(p.month, p.year)}</CTableDataCell>
+                          <CTableDataCell className="text-end">{formatMoney(p.grossSalary)}</CTableDataCell>
+                          <CTableDataCell className="text-end">{formatMoney(p.totalDeductions)}</CTableDataCell>
+                          <CTableDataCell className="text-end"><strong>{formatMoney(p.netSalary)}</strong></CTableDataCell>
+                          <CTableDataCell>
+                            <StatusBadge status={p.status} />
+                          </CTableDataCell>
+                          <CTableDataCell>
+                            <CButton
+                              size="sm"
+                              color="primary"
+                              variant="outline"
+                              title="View payslip"
+                              onClick={() => viewDetail(p)}
+                            >
+                              <CIcon icon={cilSearch} />
+                            </CButton>
+                          </CTableDataCell>
+                        </CTableRow>
+                      ))
+                    )}
+                  </CTableBody>
+                </CTable>
+              </CardTable>
 
               <div className="d-flex justify-content-between align-items-center mt-3">
                 <CButton

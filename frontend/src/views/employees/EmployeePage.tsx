@@ -33,6 +33,7 @@ import { getRole } from "../../auth/authStorage";
 import type { Role } from "../../auth/types";
 import PersonName from "../../components/Avatar";
 import { formatDate, formatMoney } from "../../utils/format";
+import CardTable from "../../components/CardTable";
 
 interface Employee {
   id: number;
@@ -317,10 +318,10 @@ export default function EmployeePage() {
   return (
     <>
       <CCard>
-        <CCardHeader className="d-flex align-items-center justify-content-between">
+        <CCardHeader className="d-flex flex-wrap align-items-center justify-content-between gap-2">
           <strong>Employee Management</strong>
           <span className="d-flex align-items-center gap-3">
-            <span>Total Employees: {total}</span>
+            <span className="text-nowrap">Total Employees: {total}</span>
             <CButton size="sm" color="primary" onClick={openAddModal}>
               Add employee
             </CButton>
@@ -358,109 +359,111 @@ export default function EmployeePage() {
 
           {!loading && (
             <>
-              <CTable hover bordered responsive>
-                <CTableHead>
-                  <CTableRow>
-                    <CTableHeaderCell>ID</CTableHeaderCell>
-                    <CTableHeaderCell>Name</CTableHeaderCell>
-                    <CTableHeaderCell>Email</CTableHeaderCell>
-                    <CTableHeaderCell>Department</CTableHeaderCell>
-                    <CTableHeaderCell>Designation</CTableHeaderCell>
-                    <CTableHeaderCell className="text-end">Salary</CTableHeaderCell>
-                    <CTableHeaderCell>Joined</CTableHeaderCell>
-                    <CTableHeaderCell>Login</CTableHeaderCell>
-                    <CTableHeaderCell>Actions</CTableHeaderCell>
-                  </CTableRow>
-                </CTableHead>
-
-                <CTableBody>
-                  {employees.length === 0 && (
+              <CardTable>
+                <CTable hover bordered responsive>
+                  <CTableHead>
                     <CTableRow>
-                      <CTableDataCell colSpan={9} className="text-center text-body-secondary py-4">
-                        {query ? `No employee matches "${query}".` : "No employees yet."}
-                      </CTableDataCell>
+                      <CTableHeaderCell>ID</CTableHeaderCell>
+                      <CTableHeaderCell>Name</CTableHeaderCell>
+                      <CTableHeaderCell>Email</CTableHeaderCell>
+                      <CTableHeaderCell>Department</CTableHeaderCell>
+                      <CTableHeaderCell>Designation</CTableHeaderCell>
+                      <CTableHeaderCell className="text-end">Salary</CTableHeaderCell>
+                      <CTableHeaderCell>Joined</CTableHeaderCell>
+                      <CTableHeaderCell>Login</CTableHeaderCell>
+                      <CTableHeaderCell>Actions</CTableHeaderCell>
                     </CTableRow>
-                  )}
-                  {employees.map((emp) => (
-                    <CTableRow key={emp.id}>
-                      <CTableDataCell>{emp.id}</CTableDataCell>
-                      <CTableDataCell className="text-nowrap"><PersonName name={emp.name} /></CTableDataCell>
-                      <CTableDataCell>{emp.email}</CTableDataCell>
-                      <CTableDataCell>{emp.department || "-"}</CTableDataCell>
-                      <CTableDataCell>{emp.designation || "-"}</CTableDataCell>
-                      <CTableDataCell className="text-end">{formatMoney(emp.salary, true)}</CTableDataCell>
-                      <CTableDataCell className="text-nowrap">{formatDate(emp.joiningDate)}</CTableDataCell>
-                      <CTableDataCell>
-                        {!emp.hasAccount && <CBadge color="secondary">No account</CBadge>}
-                        {emp.hasAccount && emp.invitationPending && (
-                          <CBadge color="warning">Invited</CBadge>
-                        )}
-                        {emp.hasAccount && !emp.invitationPending && (
-                          <CBadge color="success">Active</CBadge>
-                        )}
-                      </CTableDataCell>
-                      <CTableDataCell>
-                        <div className="d-flex align-items-center gap-2 flex-nowrap">
-                          <CButton
-                            size="sm"
-                            color="primary"
-                            className="employee-action"
-                            title="Edit employee"
-                            aria-label={`Edit ${emp.name}`}
-                            onClick={() => openEditModal(emp)}
-                          >
-                            <CIcon icon={cilPencil} />
-                          </CButton>
-                          {!emp.hasAccount && (
-                            <CButton
-                              size="sm"
-                              color="success"
-                              className="employee-action text-white"
-                              title="Create login account"
-                              aria-label={`Create login account for ${emp.name}`}
-                              onClick={() => openAccountModal(emp)}
-                            >
-                              <CIcon icon={cilUserFollow} />
-                            </CButton>
+                  </CTableHead>
+
+                  <CTableBody>
+                    {employees.length === 0 && (
+                      <CTableRow>
+                        <CTableDataCell colSpan={9} className="text-center text-body-secondary py-4">
+                          {query ? `No employee matches "${query}".` : "No employees yet."}
+                        </CTableDataCell>
+                      </CTableRow>
+                    )}
+                    {employees.map((emp) => (
+                      <CTableRow key={emp.id}>
+                        <CTableDataCell>{emp.id}</CTableDataCell>
+                        <CTableDataCell className="text-nowrap"><PersonName name={emp.name} /></CTableDataCell>
+                        <CTableDataCell>{emp.email}</CTableDataCell>
+                        <CTableDataCell>{emp.department || "-"}</CTableDataCell>
+                        <CTableDataCell>{emp.designation || "-"}</CTableDataCell>
+                        <CTableDataCell className="text-end">{formatMoney(emp.salary, true)}</CTableDataCell>
+                        <CTableDataCell className="text-nowrap">{formatDate(emp.joiningDate)}</CTableDataCell>
+                        <CTableDataCell>
+                          {!emp.hasAccount && <CBadge color="secondary">No account</CBadge>}
+                          {emp.hasAccount && emp.invitationPending && (
+                            <CBadge color="warning">Invited</CBadge>
                           )}
-                          {emp.invitationPending && (
+                          {emp.hasAccount && !emp.invitationPending && (
+                            <CBadge color="success">Active</CBadge>
+                          )}
+                        </CTableDataCell>
+                        <CTableDataCell>
+                          <div className="d-flex align-items-center gap-2 flex-nowrap">
                             <CButton
                               size="sm"
-                              color="warning"
+                              color="primary"
                               className="employee-action"
-                              title="Send invitation again"
-                              aria-label={`Send invitation again to ${emp.name}`}
-                              disabled={resendingId === emp.id}
-                              onClick={() => handleResend(emp)}
+                              title="Edit employee"
+                              aria-label={`Edit ${emp.name}`}
+                              onClick={() => openEditModal(emp)}
                             >
-                              {resendingId === emp.id ? (
+                              <CIcon icon={cilPencil} />
+                            </CButton>
+                            {!emp.hasAccount && (
+                              <CButton
+                                size="sm"
+                                color="success"
+                                className="employee-action text-white"
+                                title="Create login account"
+                                aria-label={`Create login account for ${emp.name}`}
+                                onClick={() => openAccountModal(emp)}
+                              >
+                                <CIcon icon={cilUserFollow} />
+                              </CButton>
+                            )}
+                            {emp.invitationPending && (
+                              <CButton
+                                size="sm"
+                                color="warning"
+                                className="employee-action"
+                                title="Send invitation again"
+                                aria-label={`Send invitation again to ${emp.name}`}
+                                disabled={resendingId === emp.id}
+                                onClick={() => handleResend(emp)}
+                              >
+                                {resendingId === emp.id ? (
+                                  <CSpinner size="sm" />
+                                ) : (
+                                  <CIcon icon={cilEnvelopeClosed} />
+                                )}
+                              </CButton>
+                            )}
+                            <CButton
+                              size="sm"
+                              color="danger"
+                              className="employee-action"
+                              title="Delete employee"
+                              aria-label={`Delete ${emp.name}`}
+                              disabled={deletingId === emp.id}
+                              onClick={() => handleDelete(emp)}
+                            >
+                              {deletingId === emp.id ? (
                                 <CSpinner size="sm" />
                               ) : (
-                                <CIcon icon={cilEnvelopeClosed} />
+                                <CIcon icon={cilTrash} />
                               )}
                             </CButton>
-                          )}
-                          <CButton
-                            size="sm"
-                            color="danger"
-                            className="employee-action"
-                            title="Delete employee"
-                            aria-label={`Delete ${emp.name}`}
-                            disabled={deletingId === emp.id}
-                            onClick={() => handleDelete(emp)}
-                          >
-                            {deletingId === emp.id ? (
-                              <CSpinner size="sm" />
-                            ) : (
-                              <CIcon icon={cilTrash} />
-                            )}
-                          </CButton>
-                        </div>
-                      </CTableDataCell>
-                    </CTableRow>
-                  ))}
-                </CTableBody>
-              </CTable>
+                          </div>
+                        </CTableDataCell>
+                      </CTableRow>
+                    ))}
+                  </CTableBody>
+                </CTable>
+              </CardTable>
 
               <div className="d-flex justify-content-between mt-3">
                 <CButton
