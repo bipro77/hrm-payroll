@@ -33,6 +33,7 @@ import java.time.LocalTime;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Fills an empty demo installation with invented people and records. Active only with the
@@ -48,8 +49,12 @@ public class DemoDataSeeder implements CommandLineRunner {
     public static final String HR_USERNAME = "demo.hr";
     public static final String EMPLOYEE_USERNAME = "demo.employee";
     private static final int MIN_PASSWORD_LENGTH = 8;
+    private static final String DEMO_DOMAIN = "@demo.example.test";
     private static final List<String> DEMO_EMAILS = List.of("nadia", "arif", "sumaiya", "imran", "farzana")
-            .stream().map(mailbox -> mailbox + "@demo.example.test").toList();
+            .stream().map(mailbox -> mailbox + DEMO_DOMAIN).toList();
+    /** The two people the demo accounts sign in as, and the mailbox each was given. */
+    private static final Map<String, String> ACCOUNT_MAILBOXES =
+            Map.of(HR_USERNAME, "nadia", EMPLOYEE_USERNAME, "arif");
 
     private final EmployeeRepository employeeRepository;
     private final UserRepository userRepository;
@@ -95,11 +100,14 @@ public class DemoDataSeeder implements CommandLineRunner {
 
     /**
      * Fills in attendance up to today and the payslips for last month and this month. Touches only
-     * the invented demo employees and skips whatever already exists.
+     * the invented demo employees and skips whatever already exists. Staff are found by their
+     * demo email, so the two people behind the demo accounts first get theirs back if someone
+     * edited it; otherwise they would silently drop out of the nightly top-up.
      */
     @Scheduled(cron = "0 5 0 * * *")
     public void refresh() {
         transaction.executeWithoutResult(status -> {
+            restoreAccountEmails();
             LocalDate today = LocalDate.now();
             YearMonth thisMonth = YearMonth.from(today);
             List<Employee> staff = DEMO_EMAILS.stream()
@@ -121,6 +129,22 @@ public class DemoDataSeeder implements CommandLineRunner {
                 pay(person, thisMonth.minusMonths(1));
             }
         });
+    }
+
+    /**
+     * Puts back the invented email of the employee behind each demo account. An address that
+     * somebody else already uses is left alone, since emails are unique.
+     */
+    private void restoreAccountEmails() {
+        ACCOUNT_MAILBOXES.forEach((username, mailbox) ->
+                userRepository.findByUsername(username).map(User::getEmployee).ifPresent(person -> {
+                    String expected = mailbox + DEMO_DOMAIN;
+                    if (!expected.equals(person.getEmail()) && !employeeRepository.existsByEmail(expected)) {
+                        log.info("Restoring the demo email of {}", person.getName());
+                        person.setEmail(expected);
+                        employeeRepository.save(person);
+                    }
+                }));
     }
 
     /** Today's record has no check-out yet; it is completed once the day is over. */
@@ -210,7 +234,7 @@ public class DemoDataSeeder implements CommandLineRunner {
                               int salary, LocalDate joined) {
         return employeeRepository.save(Employee.builder()
                 .name(name)
-                .email(mailbox + "@demo.example.test")
+                .email(mailbox + DEMO_DOMAIN)
                 .department(department)
                 .designation(designation)
                 .salary(BigDecimal.valueOf(salary))

@@ -1,6 +1,7 @@
 package com.hrm.payroll;
 
 import com.hrm.payroll.config.DemoDataSeeder;
+import com.hrm.payroll.entity.Employee;
 import com.hrm.payroll.entity.Payroll;
 import com.hrm.payroll.enums.PayrollStatus;
 import com.hrm.payroll.repository.EmployeeRepository;
@@ -73,6 +74,19 @@ class DemoModeIntegrationTest extends FullStackTestBase {
 
         assertThat(employeeRepository.count()).isEqualTo(employees);
         assertThat(payrollRepository.count()).isEqualTo(payslips);
+    }
+
+    @Test
+    void anEditedEmailOfADemoAccountPersonIsPutBack() {
+        Employee nadia = employeeRepository.findByEmail("nadia@demo.example.test").orElseThrow();
+        nadia.setEmail("changed@elsewhere.test");
+        employeeRepository.save(nadia);
+
+        seeder.refresh();
+
+        assertThat(employeeRepository.findById(nadia.getId()).orElseThrow().getEmail())
+                .isEqualTo("nadia@demo.example.test");
+        assertThat(payslipOf("nadia", YearMonth.now().minusMonths(1)).getStatus()).isEqualTo(PayrollStatus.PAID);
     }
 
     @Test
