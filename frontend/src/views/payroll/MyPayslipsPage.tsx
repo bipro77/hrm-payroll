@@ -27,6 +27,8 @@ import PayslipDownloadButton from "./PayslipDownloadButton";
 import StatusBadge from "../../components/StatusBadge";
 import { formatMoney } from "../../utils/format";
 import CardTable from "../../components/CardTable";
+import TableSkeleton from "../../components/TableSkeleton";
+import EmptyState from "../../components/EmptyState";
 
 // ─────────────────────────────────────────────
 // Types
@@ -164,9 +166,7 @@ export default function MyPayslipsPage() {
           {error && <CAlert color="danger" dismissible onClose={() => setError("")}>{error}</CAlert>}
 
           {loading ? (
-            <div className="text-center py-4">
-              <CSpinner color="primary" />
-            </div>
+            <TableSkeleton />
           ) : (
             <>
               <CardTable>
@@ -185,9 +185,9 @@ export default function MyPayslipsPage() {
                   <CTableBody>
                     {payslips.length === 0 ? (
                       <CTableRow>
-                        <CTableDataCell colSpan={6} className="text-center text-muted py-4">
-                          No payslips found
-                        </CTableDataCell>
+                        <CTableDataCell colSpan={6}>
+<EmptyState title="No payslips found" />
+</CTableDataCell>
                       </CTableRow>
                     ) : (
                       payslips.map((p) => (
@@ -267,7 +267,7 @@ export default function MyPayslipsPage() {
           {detail && (
             <>
               {/* Employee info */}
-              <CRow className="mb-3 p-2 bg-light rounded">
+              <CRow className="mb-3 p-2 bg-body-tertiary rounded">
                 <CCol xs={12} sm={6}>
                   <small className="text-muted">Name</small>
                   <div><strong>{detail.employeeName}</strong></div>

@@ -34,6 +34,9 @@ import type { Role } from "../../auth/types";
 import PersonName from "../../components/Avatar";
 import { formatDate, formatMoney } from "../../utils/format";
 import CardTable from "../../components/CardTable";
+import { useToast } from "../../components/toast-context";
+import TableSkeleton from "../../components/TableSkeleton";
+import EmptyState from "../../components/EmptyState";
 
 interface Employee {
   id: number;
@@ -75,7 +78,7 @@ export default function EmployeePage() {
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const toast = useToast();
   const [editEmployee, setEditEmployee] = useState<Employee | null>(null);
   const [form, setForm] = useState<EmployeeForm>(emptyForm);
 
@@ -124,7 +127,6 @@ export default function EmployeePage() {
   }, [page, query]);
 
   const openEditModal = (employee: Employee) => {
-    setSuccess("");
     setError("");
     setEditEmployee(employee);
     setForm({
@@ -156,7 +158,6 @@ export default function EmployeePage() {
 
     setSaving(true);
     setError("");
-    setSuccess("");
 
     try {
       const res = await API.put(`/employees/${editEmployee.id}`, {
@@ -169,7 +170,7 @@ export default function EmployeePage() {
           employee.id === editEmployee.id ? res.data : employee
         )
       );
-      setSuccess("Employee updated successfully");
+      toast.success("Employee updated successfully");
       closeEditModal();
     } catch (err) {
       console.error(err);
@@ -180,7 +181,6 @@ export default function EmployeePage() {
   };
 
   const openAddModal = () => {
-    setSuccess("");
     setWarning("");
     setError("");
     setForm(emptyForm);
@@ -197,7 +197,6 @@ export default function EmployeePage() {
   const handleAdd = async () => {
     setSaving(true);
     setError("");
-    setSuccess("");
     setWarning("");
 
     try {
@@ -216,9 +215,9 @@ export default function EmployeePage() {
             "Use the envelope button on the row to send it again."
         );
       } else if (accountCreated) {
-        setSuccess("Employee added. An invitation email was sent so they can choose a password.");
+        toast.success("Employee added. An invitation email was sent so they can choose a password.");
       } else {
-        setSuccess("Employee added (no login account).");
+        toast.success("Employee added (no login account).");
       }
       closeAddModal();
       loadEmployees();
@@ -231,7 +230,6 @@ export default function EmployeePage() {
   };
 
   const openAccountModal = (employee: Employee) => {
-    setSuccess("");
     setWarning("");
     setError("");
     setAccountRole("EMPLOYEE");
@@ -245,14 +243,13 @@ export default function EmployeePage() {
 
     setSaving(true);
     setError("");
-    setSuccess("");
     setWarning("");
 
     try {
       const res = await API.post(`/employees/${accountFor.id}/account`, { role: accountRole });
 
       if (res.data.invitationSent) {
-        setSuccess(`Account created. An invitation email was sent to ${accountFor.email}.`);
+        toast.success(`Account created. An invitation email was sent to ${accountFor.email}.`);
       } else {
         setWarning(
           "Account created, but the invitation email could not be sent. " +
@@ -273,12 +270,11 @@ export default function EmployeePage() {
   const handleResend = async (employee: Employee) => {
     setResendingId(employee.id);
     setError("");
-    setSuccess("");
     setWarning("");
 
     try {
       await API.post(`/employees/${employee.id}/invitation`);
-      setSuccess(`Invitation sent to ${employee.email}`);
+      toast.success(`Invitation sent to ${employee.email}`);
     } catch (err) {
       console.error(err);
       setError(getApiErrorMessage(err, "Failed to send invitation"));
@@ -296,11 +292,10 @@ export default function EmployeePage() {
 
     setDeletingId(employee.id);
     setError("");
-    setSuccess("");
 
     try {
       await API.delete(`/employees/${employee.id}`);
-      setSuccess("Employee deleted successfully");
+      toast.success("Employee deleted successfully");
 
       if (employees.length === 1 && page > 0) {
         setPage((current) => current - 1);
@@ -329,7 +324,6 @@ export default function EmployeePage() {
         </CCardHeader>
 
         <CCardBody>
-          {success && <CAlert color="success">{success}</CAlert>}
           {warning && <CAlert color="warning">{warning}</CAlert>}
           {error && <CAlert color="danger">{error}</CAlert>}
 
@@ -355,7 +349,7 @@ export default function EmployeePage() {
             </CButton>
           </CForm>
 
-          {loading && <CSpinner color="primary" />}
+          {loading && <TableSkeleton />}
 
           {!loading && (
             <>
@@ -378,8 +372,18 @@ export default function EmployeePage() {
                   <CTableBody>
                     {employees.length === 0 && (
                       <CTableRow>
-                        <CTableDataCell colSpan={9} className="text-center text-body-secondary py-4">
-                          {query ? `No employee matches "${query}".` : "No employees yet."}
+                        <CTableDataCell colSpan={9}>
+                          <EmptyState
+                            title={query ? `No employee matches "${query}".` : "No employees yet."}
+                            hint={query ? "Try a different name, email or department." : "Add the first employee to get started."}
+                            action={
+                              !query && (
+                                <CButton size="sm" color="primary" onClick={openAddModal}>
+                                  Add employee
+                                </CButton>
+                              )
+                            }
+                          />
                         </CTableDataCell>
                       </CTableRow>
                     )}

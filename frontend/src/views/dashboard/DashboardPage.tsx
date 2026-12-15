@@ -251,7 +251,7 @@ const DashboardPage = () => {
                   <CardTable>
                     <div className="table-responsive">
                       <table className="table table-hover mb-0">
-                        <thead className="table-light">
+                        <thead>
                           <tr>
                             <th className="ps-4">Employee</th>
                             <th>Type</th>

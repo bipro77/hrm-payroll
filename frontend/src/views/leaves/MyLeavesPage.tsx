@@ -16,7 +16,6 @@ import {
   CModalFooter,
   CModalHeader,
   CModalTitle,
-  CSpinner,
   CTable,
   CTableBody,
   CTableDataCell,
@@ -27,6 +26,9 @@ import {
 import StatusBadge from "../../components/StatusBadge";
 import { formatDate } from "../../utils/format";
 import CardTable from "../../components/CardTable";
+import { useToast } from "../../components/toast-context";
+import TableSkeleton from "../../components/TableSkeleton";
+import EmptyState from "../../components/EmptyState";
 
 // ─────────────────────────────────────────────
 // Types
@@ -89,7 +91,7 @@ export default function MyLeavesPage() {
   const [total,   setTotal]   = useState(0);
   const [loading, setLoading] = useState(true);
   const [error,   setError]   = useState("");
-  const [success, setSuccess] = useState("");
+  const toast = useToast();
 
   // ── Apply modal ──────────────────────────────
   const [showApply,  setShowApply]  = useState(false);
@@ -147,7 +149,7 @@ export default function MyLeavesPage() {
         endDate:   form.endDate,
         reason:    form.reason.trim(),
       });
-      setSuccess("Leave request submitted successfully");
+      toast.success("Leave request submitted successfully");
       setShowApply(false);
       setPage(0);
       loadLeaves();
@@ -165,11 +167,10 @@ export default function MyLeavesPage() {
 
     setCancellingId(leave.id);
     setError("");
-    setSuccess("");
 
     try {
       await API.put(`/leaves/${leave.id}/cancel`);
-      setSuccess("Leave request cancelled");
+      toast.success("Leave request cancelled");
       loadLeaves();
     } catch (err) {
       setError(getApiErrorMessage(err, "Failed to cancel leave request"));
@@ -193,11 +194,6 @@ export default function MyLeavesPage() {
         </CCardHeader>
 
         <CCardBody>
-          {success && (
-            <CAlert color="success" dismissible onClose={() => setSuccess("")}>
-              {success}
-            </CAlert>
-          )}
           {error && (
             <CAlert color="danger" dismissible onClose={() => setError("")}>
               {error}
@@ -205,9 +201,7 @@ export default function MyLeavesPage() {
           )}
 
           {loading ? (
-            <div className="text-center py-4">
-              <CSpinner color="primary" />
-            </div>
+            <TableSkeleton />
           ) : (
             <>
               <CardTable>
@@ -229,9 +223,9 @@ export default function MyLeavesPage() {
                   <CTableBody>
                     {leaves.length === 0 ? (
                       <CTableRow>
-                        <CTableDataCell colSpan={9} className="text-center text-muted py-4">
-                          No leave requests found
-                        </CTableDataCell>
+                        <CTableDataCell colSpan={9}>
+<EmptyState title="No leave requests found" />
+</CTableDataCell>
                       </CTableRow>
                     ) : (
                       leaves.map((leave) => (
