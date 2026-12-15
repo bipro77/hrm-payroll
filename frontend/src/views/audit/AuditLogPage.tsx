@@ -13,7 +13,6 @@ import {
   CFormLabel,
   CFormSelect,
   CRow,
-  CSpinner,
   CTable,
   CTableBody,
   CTableDataCell,
@@ -22,6 +21,8 @@ import {
   CTableRow,
 } from "@coreui/react";
 import CardTable from "../../components/CardTable";
+import TableSkeleton from "../../components/TableSkeleton";
+import EmptyState from "../../components/EmptyState";
 
 // ─────────────────────────────────────────────
 // Types (mirror AuditAction / AuditLogResponse on the backend)
@@ -313,9 +314,7 @@ export default function AuditLogPage() {
 
         {/* ── Results ─────────────────────────────────────────── */}
         {loading ? (
-          <div className="text-center py-4">
-            <CSpinner color="primary" />
-          </div>
+          <TableSkeleton />
         ) : (
           <>
             <CardTable>
@@ -333,9 +332,9 @@ export default function AuditLogPage() {
                 <CTableBody>
                   {entries.length === 0 ? (
                     <CTableRow>
-                      <CTableDataCell colSpan={5} className="text-center text-muted py-4">
-                        No audit entries found
-                      </CTableDataCell>
+                      <CTableDataCell colSpan={5}>
+<EmptyState title="No audit entries found" />
+</CTableDataCell>
                     </CTableRow>
                   ) : (
                     entries.map((entry) => (

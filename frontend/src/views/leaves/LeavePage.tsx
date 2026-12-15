@@ -17,7 +17,6 @@ import {
   CModalHeader,
   CModalTitle,
   CRow,
-  CSpinner,
   CTable,
   CTableBody,
   CTableDataCell,
@@ -31,6 +30,9 @@ import StatusBadge from "../../components/StatusBadge";
 import { formatDate } from "../../utils/format";
 import PersonName from "../../components/Avatar";
 import CardTable from "../../components/CardTable";
+import { useToast } from "../../components/toast-context";
+import TableSkeleton from "../../components/TableSkeleton";
+import EmptyState from "../../components/EmptyState";
 
 // ─────────────────────────────────────────────
 // Types
@@ -91,7 +93,7 @@ export default function LeavePage() {
   const [total,   setTotal]   = useState(0);
   const [loading, setLoading] = useState(true);
   const [error,   setError]   = useState("");
-  const [success, setSuccess] = useState("");
+  const toast = useToast();
 
   // ── Status filter ────────────────────────────
   const [filterStatus,        setFilterStatus]        = useState("");
@@ -171,7 +173,7 @@ export default function LeavePage() {
       await API.put(`/leaves/${reviewTarget.id}/${reviewAction}`, {
         remarks: remarks.trim() || undefined,
       });
-      setSuccess(
+      toast.success(
         `Leave #${reviewTarget.id} (${reviewTarget.employeeName}) ${
           reviewAction === "approve" ? "approved" : "rejected"
         } successfully`
@@ -200,11 +202,6 @@ export default function LeavePage() {
         </CCardHeader>
 
         <CCardBody>
-          {success && (
-            <CAlert color="success" dismissible onClose={() => setSuccess("")}>
-              {success}
-            </CAlert>
-          )}
           {error && (
             <CAlert color="danger" dismissible onClose={() => setError("")}>
               {error}
@@ -240,9 +237,7 @@ export default function LeavePage() {
 
           {/* ── Table ── */}
           {loading ? (
-            <div className="text-center py-4">
-              <CSpinner color="primary" />
-            </div>
+            <TableSkeleton />
           ) : (
             <>
               <CardTable>
@@ -266,12 +261,9 @@ export default function LeavePage() {
                   <CTableBody>
                     {leaves.length === 0 ? (
                       <CTableRow>
-                        <CTableDataCell
-                          colSpan={11}
-                          className="text-center text-muted py-4"
-                        >
-                          No leave requests found
-                        </CTableDataCell>
+                        <CTableDataCell colSpan={11}>
+<EmptyState title="No leave requests found" />
+</CTableDataCell>
                       </CTableRow>
                     ) : (
                       leaves.map((leave) => (

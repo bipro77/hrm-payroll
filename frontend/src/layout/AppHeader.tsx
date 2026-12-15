@@ -14,6 +14,7 @@ import {
 } from "@coreui/react";
 import { cilAccountLogout, cilLockLocked, cilMenu, cilUser } from "@coreui/icons";
 import CIcon from "@coreui/icons-react";
+import ThemeToggle from "../components/ThemeToggle";
 import { logout } from "../auth/authService";
 import { getAuthSession } from "../auth/authStorage";
 import { MANAGER_ROLES, type Role } from "../auth/types";
@@ -72,6 +73,7 @@ const AppHeader = ({ onSidebarToggle }: AppHeaderProps) => {
         </CHeaderNav>
 
         <CHeaderNav className="ms-auto align-items-center gap-2">
+          <ThemeToggle />
           <CDropdown variant="nav-item" alignment="end">
             <CDropdownToggle
               className="d-flex align-items-center gap-2 fw-semibold text-body-secondary text-nowrap"

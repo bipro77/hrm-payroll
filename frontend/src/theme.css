@@ -173,3 +173,128 @@
     display: none;
   }
 }
+
+/* ── Dark theme ──────────────────────────────────────────────────────────────
+   CoreUI switches most colours itself when <html data-coreui-theme="dark"> is set.
+   These are the ones PayCore overrides above, which need a lighter version on dark. */
+[data-coreui-theme="dark"] {
+  --cui-primary: #8f8dea;
+  --cui-primary-rgb: 143, 141, 234;
+  --cui-link-color: #a5a4f0;
+  --cui-link-color-rgb: 165, 164, 240;
+  --cui-link-hover-color: #c3c2f5;
+  --cui-link-hover-color-rgb: 195, 194, 245;
+  --cui-primary-bg-subtle: #2a2958;
+}
+
+[data-coreui-theme="dark"] .btn-primary {
+  --cui-btn-color: #12112b;
+  --cui-btn-bg: #8f8dea;
+  --cui-btn-border-color: #8f8dea;
+  --cui-btn-hover-color: #12112b;
+  --cui-btn-hover-bg: #a5a4f0;
+  --cui-btn-hover-border-color: #a5a4f0;
+  --cui-btn-active-color: #12112b;
+  --cui-btn-active-bg: #a5a4f0;
+  --cui-btn-active-border-color: #a5a4f0;
+  --cui-btn-disabled-color: #12112b;
+  --cui-btn-disabled-bg: #8f8dea;
+  --cui-btn-disabled-border-color: #8f8dea;
+}
+
+[data-coreui-theme="dark"] .btn-outline-primary {
+  --cui-btn-color: #a5a4f0;
+  --cui-btn-border-color: #8f8dea;
+  --cui-btn-hover-color: #12112b;
+  --cui-btn-hover-bg: #8f8dea;
+  --cui-btn-hover-border-color: #8f8dea;
+  --cui-btn-active-color: #12112b;
+  --cui-btn-active-bg: #8f8dea;
+  --cui-btn-active-border-color: #8f8dea;
+  --cui-btn-disabled-color: #8f8dea;
+  --cui-btn-disabled-border-color: #8f8dea;
+}
+
+[data-coreui-theme="dark"] .form-control:focus,
+[data-coreui-theme="dark"] .form-select:focus,
+[data-coreui-theme="dark"] .form-check-input:focus {
+  border-color: #8f8dea;
+  box-shadow: 0 0 0 0.25rem rgba(143, 141, 234, 0.25);
+}
+
+[data-coreui-theme="dark"] .form-check-input:checked {
+  background-color: #8f8dea;
+  border-color: #8f8dea;
+}
+
+[data-coreui-theme="dark"] .app-sidebar {
+  --cui-sidebar-bg: #121128;
+  --cui-sidebar-nav-link-active-bg: #4b49b8;
+}
+
+[data-coreui-theme="dark"] .avatar-initials {
+  background: #2a2958;
+  color: #c3c2f5;
+}
+
+[data-coreui-theme="dark"] .bar {
+  background: #8f8dea;
+}
+
+[data-coreui-theme="dark"] .bar.muted {
+  background: #3a3a4f;
+}
+
+[data-coreui-theme="dark"] .brand-panel {
+  background: #121128;
+}
+
+/* ── Landing page ─────────────────────────────────────────────────────────── */
+.landing {
+  background: var(--cui-body-bg);
+  color: var(--cui-body-color);
+}
+
+.landing-hero {
+  background: linear-gradient(180deg, var(--cui-primary-bg-subtle) 0%, transparent 100%);
+}
+
+.landing-shot {
+  height: auto;
+  border: 1px solid var(--cui-border-color);
+  border-radius: 0.75rem;
+  box-shadow: 0 1rem 2.5rem rgba(27, 26, 58, 0.15);
+}
+
+.landing-payslip {
+  max-width: 24rem;
+  width: 100%;
+}
+
+.landing-feature {
+  border: 1px solid var(--cui-border-color);
+  border-radius: 0.75rem;
+  background: var(--cui-tertiary-bg);
+}
+
+.landing-feature-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.75rem;
+  background: var(--cui-primary-bg-subtle);
+  color: var(--cui-primary);
+}
+
+/* Short and calm: respect visitors who ask their system for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

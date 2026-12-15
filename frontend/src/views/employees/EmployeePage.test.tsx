@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { AxiosError, type AxiosResponse } from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Role } from "../../auth/types";
+import ToastProvider from "../../components/ToastProvider";
 import EmployeePage from "./EmployeePage";
 
 const api = vi.hoisted(() => ({
@@ -30,7 +31,7 @@ function httpError(status: number, message: string): AxiosError {
 }
 
 async function renderPage() {
-  render(<EmployeePage />);
+  render(<ToastProvider><EmployeePage /></ToastProvider>);
   await screen.findByText("Alice Rahman");
 }
 
@@ -69,7 +70,7 @@ describe("EmployeePage", () => {
 
     it("shows an error when the list cannot be loaded", async () => {
       api.get.mockRejectedValue(new Error("down"));
-      render(<EmployeePage />);
+      render(<ToastProvider><EmployeePage /></ToastProvider>);
 
       expect(await screen.findByText("Failed to load employees")).toBeInTheDocument();
     });

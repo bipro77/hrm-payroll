@@ -33,6 +33,9 @@ import PayslipDownloadButton from "./PayslipDownloadButton";
 import StatusBadge from "../../components/StatusBadge";
 import { formatMoney } from "../../utils/format";
 import CardTable from "../../components/CardTable";
+import { useToast } from "../../components/toast-context";
+import TableSkeleton from "../../components/TableSkeleton";
+import EmptyState from "../../components/EmptyState";
 
 // ─────────────────────────────────────────────
 // Types
@@ -122,7 +125,7 @@ export default function PayrollPage() {
   const [total, setTotal]         = useState(0);
   const [loading, setLoading]     = useState(true);
   const [error, setError]         = useState("");
-  const [success, setSuccess]     = useState("");
+  const toast = useToast();
 
   // ── Filters ─────────────────────────────────
   const [filterMonth,  setFilterMonth]  = useState<string>("");
@@ -234,7 +237,7 @@ export default function PayrollPage() {
         year: Number(genYear),
         remarks: genRemarks || undefined,
       });
-      setSuccess("Payroll generated successfully");
+      toast.success("Payroll generated successfully");
       setShowGenerate(false);
       loadPayrolls();
     } catch (err) {
@@ -265,7 +268,7 @@ export default function PayrollPage() {
         remarks: bulkRemarks || undefined,
       });
       const count = res.data.length;
-      setSuccess(`Bulk generation complete — ${count} payroll record${count !== 1 ? "s" : ""} created`);
+      toast.success(`Bulk generation complete — ${count} payroll record${count !== 1 ? "s" : ""} created`);
       setShowBulk(false);
       loadPayrolls();
     } catch (err) {
@@ -295,7 +298,7 @@ export default function PayrollPage() {
         status: newStatus,
         remarks: statusRemarks || undefined,
       });
-      setSuccess(`Payroll #${statusTarget.id} status updated to ${res.data.status}`);
+      toast.success(`Payroll #${statusTarget.id} status updated to ${res.data.status}`);
       setStatusTarget(null);
       loadPayrolls();
     } catch (err) {
@@ -323,11 +326,10 @@ export default function PayrollPage() {
     if (!window.confirm(`Delete DRAFT payroll for ${payroll.employeeName} (${monthLabel(payroll.month, payroll.year)})?`)) return;
 
     setError("");
-    setSuccess("");
 
     try {
       await API.delete(`/payroll/${payroll.id}`);
-      setSuccess("Payroll record deleted");
+      toast.success("Payroll record deleted");
       if (payrolls.length === 1 && page > 0) setPage((p) => p - 1);
       else loadPayrolls();
     } catch (err) {
@@ -349,7 +351,6 @@ export default function PayrollPage() {
         </CCardHeader>
 
         <CCardBody>
-          {success && <CAlert color="success" dismissible onClose={() => setSuccess("")}>{success}</CAlert>}
           {error   && <CAlert color="danger"  dismissible onClose={() => setError("")}>{error}</CAlert>}
 
           {/* ── Filters ── */}
@@ -406,9 +407,7 @@ export default function PayrollPage() {
           </CRow>
 
           {loading ? (
-            <div className="text-center py-4">
-              <CSpinner color="primary" />
-            </div>
+            <TableSkeleton />
           ) : (
             <>
               <CardTable>
@@ -430,9 +429,9 @@ export default function PayrollPage() {
                   <CTableBody>
                     {payrolls.length === 0 ? (
                       <CTableRow>
-                        <CTableDataCell colSpan={9} className="text-center text-muted py-4">
-                          No payroll records found
-                        </CTableDataCell>
+                        <CTableDataCell colSpan={9}>
+<EmptyState title="No payroll records found" />
+</CTableDataCell>
                       </CTableRow>
                     ) : (
                       payrolls.map((p) => (
@@ -737,7 +736,7 @@ export default function PayrollPage() {
           {detail && (
             <>
               {/* Employee info */}
-              <CRow className="mb-3 p-2 bg-light rounded">
+              <CRow className="mb-3 p-2 bg-body-tertiary rounded">
                 <CCol xs={12} sm={6}>
                   <small className="text-muted">Employee</small>
                   <div><strong>{detail.employeeName}</strong></div>

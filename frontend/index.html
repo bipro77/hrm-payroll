@@ -5,6 +5,16 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="PayCore: HR and payroll management built with Spring Boot, React and PostgreSQL" />
+    <script>
+      // Set the saved or system theme before the first paint, so a dark page never flashes white.
+      try {
+        var theme = localStorage.getItem("paycore.theme");
+        if (theme !== "light" && theme !== "dark") {
+          theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        }
+        document.documentElement.setAttribute("data-coreui-theme", theme);
+      } catch (e) {}
+    </script>
     <title>PayCore — HR &amp; Payroll</title>
   </head>
   <body>

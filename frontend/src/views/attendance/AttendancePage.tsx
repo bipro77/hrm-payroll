@@ -35,6 +35,9 @@ import PersonName from "../../components/Avatar";
 import StatusBadge from "../../components/StatusBadge";
 import { formatDate } from "../../utils/format";
 import CardTable from "../../components/CardTable";
+import { useToast } from "../../components/toast-context";
+import TableSkeleton from "../../components/TableSkeleton";
+import EmptyState from "../../components/EmptyState";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -143,7 +146,7 @@ export default function AttendancePage() {
 
   // ── Shared ───────────────────────────────────────────────────────────────
   const [error, setError]     = useState("");
-  const [success, setSuccess] = useState("");
+  const toast = useToast();
 
   const pageSize = 8;
 
@@ -228,11 +231,10 @@ export default function AttendancePage() {
   const handleCheckIn = async () => {
     setActionLoading(true);
     setError("");
-    setSuccess("");
     try {
       const res = await API.post("/attendance/check-in");
       setTodayRecord(res.data);
-      setSuccess("Checked in successfully at " + fmt(res.data.checkInTime));
+      toast.success("Checked in successfully at " + fmt(res.data.checkInTime));
       loadMyAttendance();
     } catch (err) {
       setError(getApiErrorMessage(err, "Check-in failed"));
@@ -246,11 +248,10 @@ export default function AttendancePage() {
   const handleCheckOut = async () => {
     setActionLoading(true);
     setError("");
-    setSuccess("");
     try {
       const res = await API.put("/attendance/check-out");
       setTodayRecord(res.data);
-      setSuccess(
+      toast.success(
         `Checked out at ${fmt(res.data.checkOutTime)} — ${res.data.hoursWorked}h worked`
       );
       loadMyAttendance();
@@ -286,12 +287,11 @@ export default function AttendancePage() {
   const handleMarkAbsent = async () => {
     setMarkLoading(true);
     setError("");
-    setSuccess("");
 
     try {
       const res = await API.post("/attendance/mark-absent", null, { params: { date: markDate } });
       const { markedAbsent, markedOnLeave } = res.data;
-      setSuccess(
+      toast.success(
         markedAbsent + markedOnLeave === 0
           ? `Nothing to mark for ${formatDate(markDate)}: everyone already has a record, or it was not a working day.`
           : `${formatDate(markDate)}: ${markedAbsent} marked absent, ${markedOnLeave} marked on leave.`
@@ -315,7 +315,6 @@ export default function AttendancePage() {
   const handleOverrideSave = async () => {
     setOverrideSaving(true);
     setError("");
-    setSuccess("");
 
     const payload = {
       attendanceDate: overrideForm.attendanceDate || null,
@@ -328,14 +327,14 @@ export default function AttendancePage() {
     try {
       if (overrideTarget) {
         await API.put(`/attendance/${overrideTarget.id}`, payload);
-        setSuccess("Attendance record updated successfully");
+        toast.success("Attendance record updated successfully");
       } else {
         if (!overrideEmpId) {
           setError("Employee ID is required");
           return;
         }
         await API.post(`/attendance/employee/${overrideEmpId}/override`, payload);
-        setSuccess("Attendance record created successfully");
+        toast.success("Attendance record created successfully");
       }
       closeOverride();
       loadAllAttendance();
@@ -514,7 +513,7 @@ export default function AttendancePage() {
         </CRow>
 
         {myLoading ? (
-          <CSpinner color="primary" />
+          <TableSkeleton />
         ) : (
           <>
             <CardTable>
@@ -532,9 +531,9 @@ export default function AttendancePage() {
                 <CTableBody>
                   {myRecords.length === 0 ? (
                     <CTableRow>
-                      <CTableDataCell colSpan={6} className="text-center text-muted">
-                        No records found
-                      </CTableDataCell>
+                      <CTableDataCell colSpan={6}>
+<EmptyState title="No records found" />
+</CTableDataCell>
                     </CTableRow>
                   ) : (
                     myRecords.map((r) => (
@@ -633,7 +632,7 @@ export default function AttendancePage() {
         </CRow>
 
         {allLoading ? (
-          <CSpinner color="primary" />
+          <TableSkeleton />
         ) : (
           <>
             <CardTable>
@@ -653,9 +652,9 @@ export default function AttendancePage() {
                 <CTableBody>
                   {allRecords.length === 0 ? (
                     <CTableRow>
-                      <CTableDataCell colSpan={8} className="text-center text-muted">
-                        No records found
-                      </CTableDataCell>
+                      <CTableDataCell colSpan={8}>
+<EmptyState title="No records found" />
+</CTableDataCell>
                     </CTableRow>
                   ) : (
                     allRecords.map((r) => (
@@ -804,7 +803,6 @@ export default function AttendancePage() {
 
   return (
     <>
-      {success && <CAlert color="success" dismissible onClose={() => setSuccess("")}>{success}</CAlert>}
       {error   && <CAlert color="danger"  dismissible onClose={() => setError("")}>{error}</CAlert>}
 
       {isHR ? (
