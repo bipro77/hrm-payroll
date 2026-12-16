@@ -120,7 +120,7 @@ export default function HeaderSearch() {
             {!exchange && (
               <div className="d-flex flex-column align-items-start gap-2">
                 {examples.map((example) => (
-                  <CButton key={example} color="secondary" variant="outline" size="sm"
+                  <CButton key={example} color="primary" variant="outline" size="sm"
                     onClick={() => ask(example)}>
                     {example}
                   </CButton>

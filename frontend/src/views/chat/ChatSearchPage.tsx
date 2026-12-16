@@ -68,7 +68,7 @@ export default function ChatSearchPage() {
           <CCardBody>
             <div className="d-flex flex-wrap gap-2 mb-3">
               {examples.map((example) => (
-                <CButton key={example} color="secondary" variant="outline" size="sm"
+                <CButton key={example} color="primary" variant="outline" size="sm"
                   disabled={busy} onClick={() => ask(example)}>
                   {example}
                 </CButton>
@@ -91,7 +91,7 @@ export default function ChatSearchPage() {
             <form className="d-flex gap-2" onSubmit={(e) => { e.preventDefault(); ask(text.trim()); }}>
               <CFormInput
                 aria-label="Your question"
-                placeholder="How many leave days do I have left?"
+                placeholder="Type your question"
                 maxLength={300}
                 value={text}
                 onChange={(e) => setText(e.target.value)}

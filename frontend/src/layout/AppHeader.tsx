@@ -9,8 +9,6 @@ import {
   CHeader,
   CHeaderNav,
   CHeaderToggler,
-  CNavItem,
-  CNavLink,
 } from "@coreui/react";
 import { cilAccountLogout, cilLockLocked, cilMenu, cilUser } from "@coreui/icons";
 import CIcon from "@coreui/icons-react";
@@ -19,7 +17,7 @@ import HeaderSearch from "./HeaderSearch";
 import HeaderAvatar from "./HeaderAvatar";
 import { logout } from "../auth/authService";
 import { getAuthSession } from "../auth/authStorage";
-import { MANAGER_ROLES, type Role } from "../auth/types";
+import type { Role } from "../auth/types";
 
 const roleLabels: Record<Role, string> = {
   SUPER_ADMIN: "Super Admin",
@@ -36,7 +34,6 @@ const AppHeader = ({ onSidebarToggle }: AppHeaderProps) => {
   const navigate = useNavigate();
   const session = getAuthSession();
   const roleLabel = session ? roleLabels[session.role] : "Unknown";
-  const isManager = session !== null && MANAGER_ROLES.includes(session.role);
 
   const handleLogout = async () => {
     try {
@@ -58,21 +55,6 @@ const AppHeader = ({ onSidebarToggle }: AppHeaderProps) => {
         >
           <CIcon icon={cilMenu} size="lg" />
         </CHeaderToggler>
-
-        <CHeaderNav className="d-none d-md-flex">
-          <CNavItem>
-            <CNavLink to="/dashboard" as={NavLink}>
-              Dashboard
-            </CNavLink>
-          </CNavItem>
-          {isManager && (
-            <CNavItem>
-              <CNavLink to="/employees" as={NavLink}>
-                Employees
-              </CNavLink>
-            </CNavItem>
-          )}
-        </CHeaderNav>
 
         <HeaderSearch />
 
