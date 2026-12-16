@@ -2,6 +2,7 @@ package com.hrm.payroll.controller;
 
 import com.hrm.payroll.dto.*;
 import com.hrm.payroll.service.PayrollService;
+import com.hrm.payroll.service.PayslipExplanationService;
 import com.hrm.payroll.service.PayslipPdfService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -27,6 +28,7 @@ public class PayrollController {
 
     private final PayrollService payrollService;
     private final PayslipPdfService payslipPdfService;
+    private final PayslipExplanationService payslipExplanationService;
 
     // =========================================================================
     // GENERATE — SINGLE
@@ -203,6 +205,19 @@ public class PayrollController {
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         ContentDisposition.attachment().filename(filename).build().toString())
                 .body(payslipPdfService.render(payslip));
+    }
+
+    /**
+     * The payslip in plain language. A GET, because it changes nothing and the read-only demo
+     * accounts must be able to use it. Access rules are those of the payslip.
+     */
+    @GetMapping("/{id}/explanation")
+    public ResponseEntity<PayslipExplanationResponse> explainPayslip(
+            @PathVariable Long id,
+            Authentication authentication) {
+
+        return ResponseEntity.ok(
+                payslipExplanationService.explain(id, authentication.getName()));
     }
 
     // =========================================================================

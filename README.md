@@ -303,6 +303,23 @@ Then `docker compose up -d --build`.
 
 ---
 
+### AI payslip explanation
+
+A finalised or paid payslip has an **Explain this payslip** button (`GET /api/payroll/{id}/explanation`, same access rules as the payslip). Java calculates every figure, including the change since last month. Without AI it shows that text as it is; with AI, Google Gemini rewords it.
+
+To turn AI on, create a key in [Google AI Studio](https://aistudio.google.com/) and add to `.env`:
+
+```
+AI_ENABLED=true
+GEMINI_API_KEY=your-key
+# AI_MODEL=gemini-3.5-flash-lite
+```
+
+- Only amounts, day counts and month names are sent: no names, IDs, emails or remarks.
+- Answers are cached in Redis for 30 days. New calls are limited to 20 per user per hour and 200 per day.
+- An answer that states an amount the payslip does not contain is discarded, and the standard text is shown instead.
+- **Free tier:** Google may use what is sent to improve its products and people may review it, so do not use it for real salary data. Its terms also require a paid plan when the app is offered to users in the EEA, Switzerland or the UK. Check the [current terms](https://ai.google.dev/gemini-api/terms).
+
 ## API Reference
 
 All endpoints are under `/api`. Unless marked as public, a request needs `Authorization: Bearer <access-token>`.
@@ -400,6 +417,7 @@ The trail is read-only through the API. There is no endpoint to change or delete
 | GET | `/employee/{employeeId}` | HR_MANAGER+ | Payslips for one employee |
 | GET | `/{id}` | Authenticated | Payslip details (employees: own, finalised or paid) |
 | GET | `/{id}/pdf` | Authenticated | Payslip as PDF, same rules; a draft previewed by HR is watermarked |
+| GET | `/{id}/explanation` | Authenticated | Payslip in plain language, same rules; finalised or paid only |
 | PATCH | `/{id}/status` | HR_MANAGER+ | Update payslip status |
 | DELETE | `/{id}` | ADMIN+ | Delete a payslip |
 

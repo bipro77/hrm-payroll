@@ -30,6 +30,7 @@ import {
 import { CIcon } from "@coreui/icons-react";
 import { cilPencil, cilTrash, cilSearch } from "@coreui/icons";
 import PayslipDownloadButton from "./PayslipDownloadButton";
+import PayslipExplanation from "./PayslipExplanation";
 import StatusBadge from "../../components/StatusBadge";
 import { formatMoney } from "../../utils/format";
 import CardTable from "../../components/CardTable";
@@ -870,6 +871,10 @@ export default function PayrollPage() {
                   <small className="text-muted">Remarks: {detail.remarks}</small>
                 )}
               </div>
+
+              {detail.status !== "DRAFT" && (
+                <PayslipExplanation key={detail.id} payslipId={detail.id} />
+              )}
             </>
           )}
         </CModalBody>
