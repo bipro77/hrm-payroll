@@ -303,6 +303,10 @@ Then `docker compose up -d --build`.
 
 ---
 
+### My profile
+
+Every signed-in user has a **My Profile** page (`GET /api/profile`): their account and, when one is linked, their employee record. Employees can change their own phone, address and emergency contact (`PUT /api/profile/contact`) and nothing else; name, department, salary and the rest stay with HR. A change is written to the audit log without the details themselves.
+
 ### AI payslip explanation
 
 A finalised or paid payslip has an **Explain this payslip** button (`GET /api/payroll/{id}/explanation`, same access rules as the payslip). Java calculates every figure, including the change since last month. Without AI it shows that text as it is; with AI, Google Gemini rewords it.

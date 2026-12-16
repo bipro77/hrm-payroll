@@ -84,6 +84,10 @@ const AppHeader = ({ onSidebarToggle }: AppHeaderProps) => {
               <span className="d-none d-sm-inline">| {roleLabel}</span>
             </CDropdownToggle>
             <CDropdownMenu>
+              <CDropdownItem as={NavLink} to="/profile">
+                <CIcon icon={cilUser} className="me-2" />
+                My Profile
+              </CDropdownItem>
               <CDropdownItem as={NavLink} to="/change-password">
                 <CIcon icon={cilLockLocked} className="me-2" />
                 Change Password

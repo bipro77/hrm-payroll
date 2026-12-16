@@ -201,6 +201,16 @@ class DemoModeIntegrationTest extends FullStackTestBase {
     }
 
     @Test
+    void aDemoUserMayReadTheirProfileButNotChangeIt() {
+        String employee = token(DemoDataSeeder.EMPLOYEE_USERNAME, PASSWORD);
+
+        assertThat(call(HttpMethod.GET, "/api/profile", employee).getBody().get("username"))
+                .isEqualTo(DemoDataSeeder.EMPLOYEE_USERNAME);
+        assertThat(call(HttpMethod.PUT, "/api/profile/contact", employee).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
     void onlyHrMayReviewDrafts() {
         String path = "/api/payroll/review?month=%d&year=%d"
                 .formatted(YearMonth.now().getMonthValue(), YearMonth.now().getYear());

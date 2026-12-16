@@ -91,6 +91,20 @@ public class Employee {
     @Column(name = "joining_date")
     private LocalDate joiningDate;
 
+    // ── Contact details, kept up to date by the employee on their profile ──
+
+    @Column(length = 20)
+    private String phone;
+
+    @Column(length = 255)
+    private String address;
+
+    @Column(name = "emergency_contact_name", length = 100)
+    private String emergencyContactName;
+
+    @Column(name = "emergency_contact_phone", length = 20)
+    private String emergencyContactPhone;
+
     @CreationTimestamp
     private LocalDateTime createdAt;
 
