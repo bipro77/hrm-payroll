@@ -322,7 +322,7 @@ GEMINI_API_KEY=your-key
 
 ### AI chat search
 
-With AI on, **Ask PayCore** answers questions such as "How many leave days do I have left?" (`POST /api/chat`). Gemini only says which of a fixed list of questions was asked; the answer is read from the database by the same services as the rest of the app, so the same access rules apply and no records are sent to Gemini. The question itself is sent, including any name typed in it. It reads only: nothing can be created, changed or approved from it.
+With AI on, **Ask PayCore** (its own page, and a box in the header, Ctrl + K) answers questions such as "How many leave days do I have left?" (`POST /api/chat`). Gemini only says which of a fixed list of questions was asked; the answer is read from the database by the same services as the rest of the app, so the same access rules apply and no records are sent to Gemini. The question itself is sent, including any name typed in it. It reads only: nothing can be created, changed or approved from it.
 
 - Everyone: own leave balance, own leave requests, own released payslip
 - HR_MANAGER+: leave waiting for approval, draft payrolls, find an employee

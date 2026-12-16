@@ -15,6 +15,7 @@ import {
 import { cilAccountLogout, cilLockLocked, cilMenu, cilUser } from "@coreui/icons";
 import CIcon from "@coreui/icons-react";
 import ThemeToggle from "../components/ThemeToggle";
+import HeaderSearch from "./HeaderSearch";
 import { logout } from "../auth/authService";
 import { getAuthSession } from "../auth/authStorage";
 import { MANAGER_ROLES, type Role } from "../auth/types";
@@ -71,6 +72,8 @@ const AppHeader = ({ onSidebarToggle }: AppHeaderProps) => {
             </CNavItem>
           )}
         </CHeaderNav>
+
+        <HeaderSearch />
 
         <CHeaderNav className="ms-auto align-items-center gap-2">
           <ThemeToggle />

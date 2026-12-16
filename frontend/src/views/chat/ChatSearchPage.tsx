@@ -1,14 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import { CButton, CCard, CCardBody, CFormInput, CSpinner } from "@coreui/react";
 import API from "../../api/axios";
 import { getApiErrorMessage } from "../../api/errors";
-
-interface Answer {
-  answer: string;
-  items: string[];
-  link: string | null;
-}
+import ChatAnswer, { type Answer } from "./ChatAnswer";
 
 interface Exchange {
   id: number;
@@ -88,17 +82,7 @@ export default function ChatSearchPage() {
                   <div className="p-2 border rounded mt-1">
                     {!exchange.reply && !exchange.error && <CSpinner size="sm" />}
                     {exchange.error && <div className="text-danger" role="alert">{exchange.error}</div>}
-                    {exchange.reply && (
-                      <>
-                        <div>{exchange.reply.answer}</div>
-                        {exchange.reply.items.length > 0 && (
-                          <ul className="mb-1 mt-1">
-                            {exchange.reply.items.map((item, i) => <li key={i}>{item}</li>)}
-                          </ul>
-                        )}
-                        {exchange.reply.link && <Link to={exchange.reply.link}>Open page</Link>}
-                      </>
-                    )}
+                    {exchange.reply && <ChatAnswer reply={exchange.reply} />}
                   </div>
                 </div>
               ))}
