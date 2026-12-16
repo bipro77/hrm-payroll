@@ -1,11 +1,8 @@
+import { initialsOf } from "../utils/initials";
+
 /** A person's initials in a circle, followed by the name. */
 export default function PersonName({ name }: { name: string }) {
-  const initials = name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join("");
+  const initials = initialsOf(name);
 
   return (
     <span className="d-inline-flex align-items-center gap-2">

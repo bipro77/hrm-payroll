@@ -1,5 +1,6 @@
 package com.hrm.payroll.service.impl;
 
+import com.hrm.payroll.dto.LeaveBalance;
 import com.hrm.payroll.dto.LeaveRequest;
 import com.hrm.payroll.dto.LeaveResponse;
 import com.hrm.payroll.dto.LeaveReviewRequest;
@@ -26,6 +27,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Arrays;
 import java.time.LocalDateTime;
 
 @Service
@@ -209,6 +212,21 @@ public class LeaveServiceImpl implements LeaveService {
     }
 
     // ==============================
+    // READ — MY BALANCE
+    // ==============================
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<LeaveBalance> getMyBalance(String username, int year) {
+        Employee employee = requireEmployee(findUser(username));
+        return Arrays.stream(LeaveType.values())
+                .filter(type -> type.getDefaultDaysPerYear() > 0)
+                .map(type -> new LeaveBalance(type, type.getDefaultDaysPerYear(),
+                        daysUsed(employee.getId(), type, year)))
+                .toList();
+    }
+
+    // ==============================
     // PRIVATE HELPERS
     // ==============================
 
@@ -261,12 +279,7 @@ public class LeaveServiceImpl implements LeaveService {
 
             long requested = dayCalculator.workingDaysWithin(
                     request.getStartDate(), request.getEndDate(), firstDay, lastDay);
-            long used = leaveRepository
-                    .findActiveLeavesOfTypeOverlapping(employee.getId(), type, firstDay, lastDay)
-                    .stream()
-                    .mapToLong(l -> dayCalculator.workingDaysWithin(
-                            l.getStartDate(), l.getEndDate(), firstDay, lastDay))
-                    .sum();
+            long used = daysUsed(employee.getId(), type, year);
 
             if (used + requested > allowance) {
                 throw new BadRequestException(String.format(
@@ -274,6 +287,18 @@ public class LeaveServiceImpl implements LeaveService {
                         type.getDisplayName(), year, used, allowance, requested));
             }
         }
+    }
+
+    /** Working days of one type already taken or waiting for review in a year. */
+    private long daysUsed(Long employeeId, LeaveType type, int year) {
+        LocalDate firstDay = LocalDate.of(year, 1, 1);
+        LocalDate lastDay = LocalDate.of(year, 12, 31);
+        return leaveRepository
+                .findActiveLeavesOfTypeOverlapping(employeeId, type, firstDay, lastDay)
+                .stream()
+                .mapToLong(l -> dayCalculator.workingDaysWithin(
+                        l.getStartDate(), l.getEndDate(), firstDay, lastDay))
+                .sum();
     }
 
     private void requirePending(Leave leave) {

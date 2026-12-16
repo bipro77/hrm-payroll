@@ -7,6 +7,10 @@ import type { AuthSession, Role } from "../auth/types";
 const storage = vi.hoisted(() => ({ getAuthSession: vi.fn<() => AuthSession | null>() }));
 vi.mock("../auth/authStorage", () => storage);
 vi.mock("../auth/authService", () => ({ logout: vi.fn() }));
+// The search has its own tests and would call the server here.
+vi.mock("./HeaderSearch", () => ({ default: () => null }));
+// The picture loads from the server; its parts are tested on their own.
+vi.mock("./HeaderAvatar", () => ({ default: () => null }));
 
 function renderAs(role: Role) {
   storage.getAuthSession.mockReturnValue({ username: "someone", role, expiresAt: 0 });

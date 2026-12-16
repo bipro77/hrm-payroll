@@ -13,6 +13,7 @@ import { MANAGER_ROLES } from "../auth/types";
 import Logo from "../components/Logo";
 import {
   cilBeachAccess,
+  cilSearch,
   cilCalendar,
   cilClock,
   cilDescription,
@@ -22,6 +23,7 @@ import {
   cilPeople,
   cilShieldAlt,
   cilSpeedometer,
+  cilUser,
 } from "@coreui/icons";
 import CIcon from "@coreui/icons-react";
 
@@ -79,6 +81,7 @@ const AppSidebar = ({ visible, onVisibleChange }: AppSidebarProps) => {
         {/* ── Overview ─────────────────────────────────────────── */}
         <CNavTitle>Overview</CNavTitle>
         <SidebarLink to="/dashboard"><CIcon icon={cilSpeedometer} customClassName="nav-icon" />Dashboard</SidebarLink>
+        <SidebarLink to="/ask"><CIcon icon={cilSearch} customClassName="nav-icon" />Ask PayCore</SidebarLink>
 
         {/* ── HR Management (managers only) ─────────────────────── */}
         {isManager && (
@@ -107,6 +110,7 @@ const AppSidebar = ({ visible, onVisibleChange }: AppSidebarProps) => {
 
         {/* ── My Account (all roles) ────────────────────────────── */}
         <CNavTitle>My Account</CNavTitle>
+        <SidebarLink to="/profile"><CIcon icon={cilUser} customClassName="nav-icon" />My Profile</SidebarLink>
         {!isManager && <SidebarLink to="/attendance"><CIcon icon={cilClock} customClassName="nav-icon" />Attendance</SidebarLink>}
         <SidebarLink to="/my-leaves"><CIcon icon={cilBeachAccess} customClassName="nav-icon" />My Leaves</SidebarLink>
         <SidebarLink to="/my-payslips"><CIcon icon={cilDescription} customClassName="nav-icon" />My Payslips</SidebarLink>

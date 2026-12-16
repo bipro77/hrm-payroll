@@ -303,6 +303,10 @@ Then `docker compose up -d --build`.
 
 ---
 
+### My profile
+
+Every signed-in user has a **My Profile** page (`GET /api/profile`): their account and, when one is linked, their employee record. Anyone can add or remove their own picture (`GET`, `PUT`, `DELETE /api/profile/photo`; JPEG or PNG, stored as a 256-pixel JPEG without the original's metadata), and initials show until they do. Employees can change their own phone, address and emergency contact (`PUT /api/profile/contact`) and nothing else; name, department, salary and the rest stay with HR. A change is written to the audit log without the details themselves.
+
 ### AI payslip explanation
 
 A finalised or paid payslip has an **Explain this payslip** button (`GET /api/payroll/{id}/explanation`, same access rules as the payslip). Java calculates every figure, including the change since last month. Without AI it shows that text as it is; with AI, Google Gemini rewords it.
@@ -319,6 +323,13 @@ GEMINI_API_KEY=your-key
 - Answers are cached in Redis for 30 days. New calls are limited to 20 per user per hour and 200 per day.
 - An answer that states an amount the payslip does not contain is discarded, and the standard text is shown instead.
 - **Free tier:** Google may use what is sent to improve its products and people may review it, so do not use it for real salary data. Its terms also require a paid plan when the app is offered to users in the EEA, Switzerland or the UK. Check the [current terms](https://ai.google.dev/gemini-api/terms).
+
+### AI chat search
+
+With AI on, **Ask PayCore** (its own page, and a box in the header, Ctrl + K) answers questions such as "How many leave days do I have left?" (`POST /api/chat`). Gemini only says which of a fixed list of questions was asked; the answer is read from the database by the same services as the rest of the app, so the same access rules apply and no records are sent to Gemini. The question itself is sent, including any name typed in it. It reads only: nothing can be created, changed or approved from it.
+
+- Everyone: own leave balance, own leave requests, own released payslip
+- HR_MANAGER+: leave waiting for approval, draft payrolls, find an employee
 
 ### AI leave form filling
 
