@@ -15,6 +15,7 @@ import {
 import { cilAccountLogout, cilLockLocked, cilMenu, cilUser } from "@coreui/icons";
 import CIcon from "@coreui/icons-react";
 import ThemeToggle from "../components/ThemeToggle";
+import HeaderAvatar from "./HeaderAvatar";
 import { logout } from "../auth/authService";
 import { getAuthSession } from "../auth/authStorage";
 import { MANAGER_ROLES, type Role } from "../auth/types";
@@ -79,7 +80,7 @@ const AppHeader = ({ onSidebarToggle }: AppHeaderProps) => {
               className="d-flex align-items-center gap-2 fw-semibold text-body-secondary text-nowrap"
               caret={false}
             >
-              <CIcon icon={cilUser} />
+              <HeaderAvatar username={session?.username ?? ""} />
               <span>{session?.username || "Unknown user"}</span>
               <span className="d-none d-sm-inline">| {roleLabel}</span>
             </CDropdownToggle>

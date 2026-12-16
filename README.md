@@ -305,7 +305,7 @@ Then `docker compose up -d --build`.
 
 ### My profile
 
-Every signed-in user has a **My Profile** page (`GET /api/profile`): their account and, when one is linked, their employee record. Employees can change their own phone, address and emergency contact (`PUT /api/profile/contact`) and nothing else; name, department, salary and the rest stay with HR. A change is written to the audit log without the details themselves.
+Every signed-in user has a **My Profile** page (`GET /api/profile`): their account and, when one is linked, their employee record. Anyone can add or remove their own picture (`GET`, `PUT`, `DELETE /api/profile/photo`; JPEG or PNG, stored as a 256-pixel JPEG without the original's metadata), and initials show until they do. Employees can change their own phone, address and emergency contact (`PUT /api/profile/contact`) and nothing else; name, department, salary and the rest stay with HR. A change is written to the audit log without the details themselves.
 
 ### AI payslip explanation
 

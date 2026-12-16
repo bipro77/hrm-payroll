@@ -5,6 +5,7 @@ import API from "../../api/axios";
 import { getApiErrorMessage } from "../../api/errors";
 import { useToast } from "../../components/toast-context";
 import { formatDate, formatMoney } from "../../utils/format";
+import PhotoPicker from "./PhotoPicker";
 
 interface Contact {
   phone: string | null;
@@ -110,6 +111,7 @@ export default function ProfilePage() {
           <CCard className="mb-3">
             <CCardBody>
               <h5>Account</h5>
+              <PhotoPicker name={employee?.name ?? profile.username} />
               <Details rows={[
                 ["Username", profile.username],
                 ["Email", profile.email],
