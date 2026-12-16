@@ -30,6 +30,8 @@ import {
 import { CIcon } from "@coreui/icons-react";
 import { cilPencil, cilTrash, cilSearch } from "@coreui/icons";
 import PayslipDownloadButton from "./PayslipDownloadButton";
+import PayslipExplanation from "./PayslipExplanation";
+import { DraftReviewButton, PayslipWarnings } from "./PayrollReview";
 import StatusBadge from "../../components/StatusBadge";
 import { formatMoney } from "../../utils/format";
 import CardTable from "../../components/CardTable";
@@ -402,6 +404,9 @@ export default function PayrollPage() {
                 <CCol xs="auto">
                   <CButton color="info" variant="outline" onClick={openBulk}>Bulk Generate</CButton>
                 </CCol>
+                <CCol xs="auto">
+                  <DraftReviewButton />
+                </CCol>
               </>
             )}
           </CRow>
@@ -662,6 +667,10 @@ export default function PayrollPage() {
         <CModalBody>
           {statusError && <CAlert color="danger">{statusError}</CAlert>}
 
+          {statusTarget?.status === "DRAFT" && (
+            <PayslipWarnings key={statusTarget.id} payrollId={statusTarget.id} month={statusTarget.month} year={statusTarget.year} />
+          )}
+
           {statusTarget && (
             <>
               <p>
@@ -870,6 +879,10 @@ export default function PayrollPage() {
                   <small className="text-muted">Remarks: {detail.remarks}</small>
                 )}
               </div>
+
+              {detail.status !== "DRAFT" && (
+                <PayslipExplanation key={detail.id} payslipId={detail.id} />
+              )}
             </>
           )}
         </CModalBody>

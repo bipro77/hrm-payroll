@@ -159,6 +159,17 @@
 	<build>
 		<plugins>
 
+			<!-- Tests never call the real AI, whatever a developer's .env switches on. -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<systemPropertyVariables>
+						<app.ai.enabled>false</app.ai.enabled>
+					</systemPropertyVariables>
+				</configuration>
+			</plugin>
+
 			<!-- 🔧 Compiler Plugin (Lombok Fix) -->
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>

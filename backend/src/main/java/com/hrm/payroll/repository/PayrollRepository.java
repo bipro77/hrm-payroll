@@ -64,6 +64,13 @@ public interface PayrollRepository extends JpaRepository<Payroll, Long> {
             Pageable pageable
     );
 
+    /** Payslips with their employees for a range of periods (year * 12 + month). */
+    @Query("""
+            SELECT p FROM Payroll p JOIN FETCH p.employee
+            WHERE p.year * 12 + p.month BETWEEN :from AND :to
+            """)
+    java.util.List<Payroll> findWithEmployeeBetween(@Param("from") int from, @Param("to") int to);
+
     /** Year, month and total net pay. A period is year * 12 + month, so it compares across years. */
     @Query("""
             SELECT p.year, p.month, SUM(p.netSalary) FROM Payroll p

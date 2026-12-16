@@ -131,6 +131,8 @@ public class SecurityConfig {
         config.setAllowedOrigins(List.of(allowedOrigins));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
+        // So a front end on another origin can still read how long a login lockout lasts.
+        config.setExposedHeaders(List.of("Retry-After"));
         // Required so the browser sends the refreshToken cookie on /api/auth/refresh
         config.setAllowCredentials(true);
 

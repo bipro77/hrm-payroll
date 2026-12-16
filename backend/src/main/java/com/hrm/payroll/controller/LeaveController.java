@@ -1,5 +1,8 @@
 package com.hrm.payroll.controller;
 
+import com.hrm.payroll.dto.LeaveDraftAvailability;
+import com.hrm.payroll.dto.LeaveDraftRequest;
+import com.hrm.payroll.dto.LeaveDraftResponse;
 import com.hrm.payroll.dto.LeaveRequest;
 import com.hrm.payroll.dto.LeaveResponse;
 import com.hrm.payroll.dto.LeaveReviewRequest;
@@ -33,6 +36,28 @@ import org.springframework.web.bind.annotation.*;
 public class LeaveController {
 
     private final com.hrm.payroll.service.LeaveService leaveService;
+    private final com.hrm.payroll.service.LeaveDraftService leaveDraftService;
+
+    // =========================================================================
+    // DRAFT FROM A SENTENCE (AI)
+    // =========================================================================
+
+    /** Whether the form can offer to fill itself in from a sentence. */
+    @GetMapping("/draft")
+    public LeaveDraftAvailability draftAvailability() {
+        return new LeaveDraftAvailability(leaveDraftService.isAvailable());
+    }
+
+    /**
+     * Reads a sentence into form values. It saves nothing. A POST so the employee's words stay out
+     * of URLs and access logs.
+     */
+    @PostMapping("/draft")
+    public LeaveDraftResponse draftLeave(
+            @Valid @RequestBody LeaveDraftRequest request,
+            Authentication authentication) {
+        return leaveDraftService.draft(authentication.getName(), request.text());
+    }
 
     // =========================================================================
     // APPLY (employee self-service)

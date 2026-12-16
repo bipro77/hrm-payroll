@@ -32,7 +32,7 @@ public class LoginRateLimiter {
     @Value("${auth.rate-limit.window-ms:60000}")
     private long windowMs;
 
-    @Value("${auth.rate-limit.lockout-ms:900000}")
+    @Value("${auth.rate-limit.lockout-ms:300000}")
     private long lockoutMs;
 
     private final StringRedisTemplate redisTemplate;
@@ -43,6 +43,12 @@ public class LoginRateLimiter {
         }
         String raw = redisTemplate.opsForValue().get(ATTEMPTS_PREFIX + ip);
         return raw == null || Integer.parseInt(raw) < maxAttempts;
+    }
+
+    /** Seconds left on this IP's lockout, or 0 when it is not locked out. */
+    public long lockoutSecondsRemaining(String ip) {
+        Long seconds = redisTemplate.getExpire(LOCKOUT_PREFIX + ip, TimeUnit.SECONDS);
+        return seconds == null || seconds < 0 ? 0 : seconds;
     }
 
     public void recordFailure(String ip) {

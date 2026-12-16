@@ -6,6 +6,7 @@ import com.hrm.payroll.entity.Role;
 import com.hrm.payroll.entity.User;
 import com.hrm.payroll.enums.AuditAction;
 import com.hrm.payroll.exception.AuthenticationFailedException;
+import com.hrm.payroll.exception.TooManyLoginAttemptsException;
 import com.hrm.payroll.exception.BadRequestException;
 import com.hrm.payroll.exception.DuplicateResourceException;
 import com.hrm.payroll.repository.UserRepository;
@@ -55,7 +56,8 @@ public class AuthServiceImpl implements AuthService {
             log.warn("Rate limit exceeded for IP: {}", ip);
             auditService.recordSecurityEvent(AuditAction.LOGIN_BLOCKED_RATE_LIMIT, username,
                     "USER", null, "ip=" + ip);
-            throw new AuthenticationFailedException("Too many login attempts — please try again later");
+            // At least one second: the lockout may expire between the two reads.
+            throw new TooManyLoginAttemptsException(Math.max(1, rateLimiter.lockoutSecondsRemaining(ip)));
         }
 
         try {
@@ -67,12 +69,14 @@ public class AuthServiceImpl implements AuthService {
             log.warn("Disabled account login attempt: {}", username);
             auditService.recordSecurityEvent(AuditAction.LOGIN_FAILED, username,
                     "USER", null, "reason=account_disabled ip=" + ip);
+            refuseIfNowLocked(ip);
             throw new AuthenticationFailedException("Account is disabled");
         } catch (BadCredentialsException ex) {
             rateLimiter.recordFailure(ip);
             log.warn("Invalid login attempt: {}", username);
             auditService.recordSecurityEvent(AuditAction.LOGIN_FAILED, username,
                     "USER", null, "reason=bad_credentials ip=" + ip);
+            refuseIfNowLocked(ip);
             throw new AuthenticationFailedException("Invalid username or password");
         }
 
@@ -95,6 +99,14 @@ public class AuthServiceImpl implements AuthService {
                 user.getUsername(),
                 user.getRole().name()
         );
+    }
+
+    /** The failure that triggers the lockout already tells the caller how long to wait. */
+    private void refuseIfNowLocked(String ip) {
+        long seconds = rateLimiter.lockoutSecondsRemaining(ip);
+        if (seconds > 0) {
+            throw new TooManyLoginAttemptsException(seconds);
+        }
     }
 
     // noRollbackFor: see RefreshTokenServiceImpl.rotate; a rollback here would undo the

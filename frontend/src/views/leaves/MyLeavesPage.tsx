@@ -29,6 +29,7 @@ import CardTable from "../../components/CardTable";
 import { useToast } from "../../components/toast-context";
 import TableSkeleton from "../../components/TableSkeleton";
 import EmptyState from "../../components/EmptyState";
+import LeaveDraftBox, { type LeaveDraft } from "./LeaveDraftBox";
 
 // ─────────────────────────────────────────────
 // Types
@@ -127,6 +128,17 @@ export default function MyLeavesPage() {
     setApplyError("");
     setForm(emptyForm);
     setShowApply(true);
+  };
+
+  // A draft only fills the form; the employee checks it and submits.
+  const applyDraft = (draft: LeaveDraft) => {
+    setApplyError("");
+    setForm((f) => ({
+      leaveType: draft.leaveType ?? f.leaveType,
+      startDate: draft.startDate,
+      endDate:   draft.endDate,
+      reason:    draft.reason,
+    }));
   };
 
   const handleApply = async () => {
@@ -306,6 +318,8 @@ export default function MyLeavesPage() {
 
         <CModalBody>
           {applyError && <CAlert color="danger">{applyError}</CAlert>}
+
+          <LeaveDraftBox onDraft={applyDraft} />
 
           <div className="mb-3">
             <CFormLabel>Leave Type</CFormLabel>

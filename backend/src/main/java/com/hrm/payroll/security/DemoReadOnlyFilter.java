@@ -29,9 +29,9 @@ public class DemoReadOnlyFilter extends OncePerRequestFilter {
 
     private static final Set<String> SAFE_METHODS = Set.of("GET", "HEAD", "OPTIONS");
 
-    /** Session handling only: these change nothing the demo shows. */
-    private static final Set<String> SESSION_PATHS =
-            Set.of("/api/auth/login", "/api/auth/refresh", "/api/auth/logout");
+    /** Session handling, and reading a sentence into a form: these change nothing the demo shows. */
+    private static final Set<String> NON_CHANGING_PATHS =
+            Set.of("/api/auth/login", "/api/auth/refresh", "/api/auth/logout", "/api/leaves/draft");
 
     private final DemoAccounts demoAccounts;
 
@@ -43,7 +43,7 @@ public class DemoReadOnlyFilter extends OncePerRequestFilter {
         if (authentication != null
                 && demoAccounts.isReadOnly(authentication.getName())
                 && !SAFE_METHODS.contains(request.getMethod())
-                && !SESSION_PATHS.contains(request.getRequestURI().substring(request.getContextPath().length()))) {
+                && !NON_CHANGING_PATHS.contains(request.getRequestURI().substring(request.getContextPath().length()))) {
             response.setStatus(HttpStatus.FORBIDDEN.value());
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
             response.getWriter().write("""

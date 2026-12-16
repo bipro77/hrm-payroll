@@ -182,6 +182,48 @@ class DemoModeIntegrationTest extends FullStackTestBase {
     }
 
     @Test
+    void aDemoEmployeeCanHaveTheirPaidPayslipExplained() {
+        String employee = token(DemoDataSeeder.EMPLOYEE_USERNAME, PASSWORD);
+        Payroll own = payslipOf("arif", YearMonth.now().minusMonths(1));
+        Payroll someoneElses = payslipOf("nadia", YearMonth.now().minusMonths(1));
+
+        ResponseEntity<Map> response = call(HttpMethod.GET, "/api/payroll/" + own.getId() + "/explanation", employee);
+
+        // AI is off here, so the application words it itself.
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody().get("source")).isEqualTo("SUMMARY");
+        assertThat((String) response.getBody().get("explanation")).contains("net pay");
+        assertThat(call(HttpMethod.GET, "/api/payroll/" + someoneElses.getId() + "/explanation", employee)
+                .getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(call(HttpMethod.GET,
+                "/api/payroll/" + payslipOf("arif", YearMonth.now()).getId() + "/explanation", employee)
+                .getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    }
+
+    @Test
+    void onlyHrMayReviewDrafts() {
+        String path = "/api/payroll/review?month=%d&year=%d"
+                .formatted(YearMonth.now().getMonthValue(), YearMonth.now().getYear());
+
+        assertThat(call(HttpMethod.GET, path, token(DemoDataSeeder.HR_USERNAME, PASSWORD)).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+        assertThat(call(HttpMethod.GET, path, token(DemoDataSeeder.EMPLOYEE_USERNAME, PASSWORD)).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(call(HttpMethod.GET, path.replace("review?", "review/summary?"),
+                token(DemoDataSeeder.EMPLOYEE_USERNAME, PASSWORD)).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void aDemoUserMayAskForALeaveDraftButNothingIsSavedOrSentWithoutAi() {
+        String employee = token(DemoDataSeeder.EMPLOYEE_USERNAME, PASSWORD);
+
+        assertThat(call(HttpMethod.GET, "/api/leaves/draft", employee).getBody().get("available")).isEqualTo(false);
+        // Past the read-only filter and on to validation: the empty body is what is refused.
+        assertThat(call(HttpMethod.POST, "/api/leaves/draft", employee).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
     void theDashboardSummaryIsForHrOnly() {
         ResponseEntity<Map> summary = call(HttpMethod.GET, "/api/dashboard/summary",
                 token(DemoDataSeeder.HR_USERNAME, PASSWORD));
