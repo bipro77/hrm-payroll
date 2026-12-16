@@ -4,6 +4,7 @@ import com.hrm.payroll.config.AiProperties;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.client.ExpectedCount;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
@@ -57,6 +58,26 @@ class GeminiTextGeneratorTest {
         server.expect(requestTo(URL)).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
 
         assertThat(generator(true, "test-key").generate("explain", "facts")).isEmpty();
+    }
+
+    @Test
+    void aBusyModelIsAskedOnceMore() {
+        server.expect(requestTo(URL)).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+        server.expect(requestTo(URL)).andRespond(withSuccess("""
+                {"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"Hello."}]}}]}""",
+                MediaType.APPLICATION_JSON));
+
+        assertThat(generator(true, "test-key").generate("explain", "facts")).contains("Hello.");
+        server.verify();
+    }
+
+    @Test
+    void aModelThatStaysBusyIsGivenUpOn() {
+        server.expect(ExpectedCount.twice(), requestTo(URL))
+                .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+
+        assertThat(generator(true, "test-key").generate("explain", "facts")).isEmpty();
+        server.verify();
     }
 
     @Test

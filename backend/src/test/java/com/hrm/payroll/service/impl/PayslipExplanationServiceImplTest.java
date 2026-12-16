@@ -9,6 +9,7 @@ import com.hrm.payroll.enums.PayrollStatus;
 import com.hrm.payroll.exception.PayslipNotReleasedException;
 import com.hrm.payroll.repository.PayrollRepository;
 import com.hrm.payroll.service.AiTextGenerator;
+import com.hrm.payroll.service.AiUsageLimiter;
 import com.hrm.payroll.service.PayrollService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -45,7 +46,8 @@ class PayslipExplanationServiceImplTest {
     private final AiProperties properties = new AiProperties(
             true, "test-key", "test-model", "http://unused", Duration.ofSeconds(1), 2, 100);
     private final PayslipExplanationServiceImpl service =
-            new PayslipExplanationServiceImpl(payrollService, repository, generator, properties, redis);
+            new PayslipExplanationServiceImpl(
+            payrollService, repository, generator, new AiUsageLimiter(redis, properties), redis);
 
     @BeforeEach
     void setUp() {

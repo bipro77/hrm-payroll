@@ -201,6 +201,29 @@ class DemoModeIntegrationTest extends FullStackTestBase {
     }
 
     @Test
+    void onlyHrMayReviewDrafts() {
+        String path = "/api/payroll/review?month=%d&year=%d"
+                .formatted(YearMonth.now().getMonthValue(), YearMonth.now().getYear());
+
+        assertThat(call(HttpMethod.GET, path, token(DemoDataSeeder.HR_USERNAME, PASSWORD)).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+        assertThat(call(HttpMethod.GET, path, token(DemoDataSeeder.EMPLOYEE_USERNAME, PASSWORD)).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(call(HttpMethod.GET, path.replace("review?", "review/summary?"),
+                token(DemoDataSeeder.EMPLOYEE_USERNAME, PASSWORD)).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void aDemoUserMayAskForALeaveDraftButNothingIsSavedOrSentWithoutAi() {
+        String employee = token(DemoDataSeeder.EMPLOYEE_USERNAME, PASSWORD);
+
+        assertThat(call(HttpMethod.GET, "/api/leaves/draft", employee).getBody().get("available")).isEqualTo(false);
+        // Past the read-only filter and on to validation: the empty body is what is refused.
+        assertThat(call(HttpMethod.POST, "/api/leaves/draft", employee).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
     void theDashboardSummaryIsForHrOnly() {
         ResponseEntity<Map> summary = call(HttpMethod.GET, "/api/dashboard/summary",
                 token(DemoDataSeeder.HR_USERNAME, PASSWORD));

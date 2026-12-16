@@ -91,6 +91,34 @@ describe("LoginPage", () => {
     expect(screen.queryByText("Dashboard page")).not.toBeInTheDocument();
   });
 
+  it("counts down and blocks sign-in while locked out", async () => {
+    auth.login.mockImplementation(async () => {
+      const err = httpError(429, "Too many login attempts");
+      err.response!.headers = { "retry-after": "62" };
+      throw err;
+    });
+    renderLogin();
+    await fillAndSubmit("hr.manager", "wrong-pass");
+
+    expect(await screen.findByRole("timer")).toHaveTextContent("Try again in 1:02");
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeDisabled();
+    await waitFor(() => expect(screen.getByRole("timer")).toHaveTextContent("1:01"), { timeout: 2500 });
+  });
+
+  it("allows signing in again when the wait is over", async () => {
+    auth.login.mockImplementation(async () => {
+      const err = httpError(429, "Too many login attempts");
+      err.response!.headers = { "retry-after": "1" };
+      throw err;
+    });
+    renderLogin();
+    await fillAndSubmit("hr.manager", "wrong-pass");
+    await screen.findByRole("timer");
+
+    await waitFor(() => expect(screen.queryByRole("timer")).not.toBeInTheDocument(), { timeout: 2500 });
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled();
+  });
+
   it("says the server is unreachable when there is no response", async () => {
     auth.login.mockImplementation(async () => {
       throw new AxiosError("Network Error", "ERR_NETWORK");

@@ -232,7 +232,7 @@ The backend loads an optional `.env` file from the project root through `spring.
 | `jwt.refresh-expiration-ms` | `604800000` (7 days) | Refresh token lifetime |
 | `auth.rate-limit.max-attempts` | `5` | Failed logins allowed per window |
 | `auth.rate-limit.window-ms` | `60000` | Rate-limit window |
-| `auth.rate-limit.lockout-ms` | `900000` (15 min) | Lockout duration after the limit is reached |
+| `auth.rate-limit.lockout-ms` | `300000` (5 min) | Lockout duration after the limit is reached |
 | `attendance.auto-absent.enabled` | `true` | Turn the nightly absence marking on or off (`ATTENDANCE_AUTO_ABSENT_ENABLED`) |
 | `attendance.auto-absent.cron` | `0 30 0 * * *` | When it runs, in Spring cron format (`ATTENDANCE_AUTO_ABSENT_CRON`) |
 | `attendance.auto-absent.zone` | server time zone | Time zone for the schedule, for example `Asia/Dhaka` (`ATTENDANCE_AUTO_ABSENT_ZONE`) |
@@ -320,6 +320,12 @@ GEMINI_API_KEY=your-key
 - An answer that states an amount the payslip does not contain is discarded, and the standard text is shown instead.
 - **Free tier:** Google may use what is sent to improve its products and people may review it, so do not use it for real salary data. Its terms also require a paid plan when the app is offered to users in the EEA, Switzerland or the UK. Check the [current terms](https://ai.google.dev/gemini-api/terms).
 
+### AI leave form filling
+
+With AI on (same settings as above), **Apply Leave** has a box where an employee can write, for example, "I need next Sunday and Monday off". `POST /api/leaves/draft` returns the type and dates to fill the form with, and saves nothing; the employee checks and submits as usual, under the usual rules. Java rejects past, reversed or unreadable dates. Without AI the box is hidden.
+
+Unlike the payslip explanation, this sends **the employee's own words** to Google. Use a paid key for real employees.
+
 ## API Reference
 
 All endpoints are under `/api`. Unless marked as public, a request needs `Authorization: Bearer <access-token>`.
@@ -399,6 +405,8 @@ The trail is read-only through the API. There is no endpoint to change or delete
 | PUT | `/{id}/approve` | HR_MANAGER+ | Approve |
 | PUT | `/{id}/reject` | HR_MANAGER+ | Reject |
 | PUT | `/{id}/cancel` | Owner, or HR_MANAGER+ | The owner can cancel a pending request, or an approved one that has not started. HR_MANAGER+ can cancel anyone else's pending or approved leave. Every cancellation is audited and returns the days to the balance. |
+| GET | `/draft` | Authenticated | Whether AI form filling is available |
+| POST | `/draft` | Authenticated | Read a sentence into leave type and dates; saves nothing |
 
 ### Dashboard (`/api/dashboard`)
 
@@ -418,6 +426,8 @@ The trail is read-only through the API. There is no endpoint to change or delete
 | GET | `/{id}` | Authenticated | Payslip details (employees: own, finalised or paid) |
 | GET | `/{id}/pdf` | Authenticated | Payslip as PDF, same rules; a draft previewed by HR is watermarked |
 | GET | `/{id}/explanation` | Authenticated | Payslip in plain language, same rules; finalised or paid only |
+| GET | `/review?month&year` | HR_MANAGER+ | Drafts of a month worth checking: net pay changed by 20% or more, basic salary changed, more than 3 unpaid days, no attendance, or zero pay |
+| GET | `/review/summary?month&year` | HR_MANAGER+ | The review in a few AI-written sentences; no names or amounts are sent to the AI |
 | PATCH | `/{id}/status` | HR_MANAGER+ | Update payslip status |
 | DELETE | `/{id}` | ADMIN+ | Delete a payslip |
 

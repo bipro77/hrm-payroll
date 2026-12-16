@@ -1,5 +1,7 @@
 package com.hrm.payroll.controller;
 
+import com.hrm.payroll.service.PayrollReviewService;
+import com.hrm.payroll.service.PayrollReviewSummaryService;
 import com.hrm.payroll.dto.*;
 import com.hrm.payroll.service.PayrollService;
 import com.hrm.payroll.service.PayslipExplanationService;
@@ -29,6 +31,8 @@ public class PayrollController {
     private final PayrollService payrollService;
     private final PayslipPdfService payslipPdfService;
     private final PayslipExplanationService payslipExplanationService;
+    private final PayrollReviewService payrollReviewService;
+    private final PayrollReviewSummaryService payrollReviewSummaryService;
 
     // =========================================================================
     // GENERATE — SINGLE
@@ -134,6 +138,21 @@ public class PayrollController {
                 .totalElements(result.getTotalElements())
                 .totalPages(result.getTotalPages())
                 .build();
+    }
+
+    /** Drafts of a month that deserve a second look. A GET: it only reads, and it never blocks approval. */
+    @PreAuthorize("hasAnyRole('HR_MANAGER', 'ADMIN', 'SUPER_ADMIN')")
+    @GetMapping("/review")
+    public PayrollReviewResponse reviewDrafts(@RequestParam int month, @RequestParam int year) {
+        return payrollReviewService.review(month, year);
+    }
+
+    /** The same review in a few sentences written by AI. */
+    @PreAuthorize("hasAnyRole('HR_MANAGER', 'ADMIN', 'SUPER_ADMIN')")
+    @GetMapping("/review/summary")
+    public PayrollReviewSummaryResponse summarizeDrafts(
+            @RequestParam int month, @RequestParam int year, Authentication authentication) {
+        return payrollReviewSummaryService.summarize(authentication.getName(), month, year);
     }
 
     // =========================================================================

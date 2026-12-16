@@ -1,6 +1,5 @@
 package com.hrm.payroll.service.impl;
 
-import com.hrm.payroll.config.AiProperties;
 import com.hrm.payroll.dto.PayrollResponse;
 import com.hrm.payroll.dto.PayslipExplanationResponse;
 import com.hrm.payroll.dto.PayslipExplanationResponse.Source;
@@ -9,6 +8,7 @@ import com.hrm.payroll.enums.PayrollStatus;
 import com.hrm.payroll.exception.PayslipNotReleasedException;
 import com.hrm.payroll.repository.PayrollRepository;
 import com.hrm.payroll.service.AiTextGenerator;
+import com.hrm.payroll.service.AiUsageLimiter;
 import com.hrm.payroll.service.PayrollService;
 import com.hrm.payroll.service.PayslipExplanationService;
 import lombok.RequiredArgsConstructor;
@@ -19,11 +19,8 @@ import org.springframework.stereotype.Service;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.time.Clock;
 import java.time.Duration;
-import java.time.LocalDateTime;
 import java.time.YearMonth;
-import java.time.format.DateTimeFormatter;
 import java.util.HexFormat;
 import java.util.Optional;
 
@@ -43,12 +40,11 @@ public class PayslipExplanationServiceImpl implements PayslipExplanationService 
             not guess at reasons that are not stated. Reply with plain text only.""";
 
     private static final Duration CACHE_TTL = Duration.ofDays(30);
-    private static final DateTimeFormatter HOUR = DateTimeFormatter.ofPattern("yyyyMMddHH");
 
     private final PayrollService payrollService;
     private final PayrollRepository payrollRepository;
     private final AiTextGenerator generator;
-    private final AiProperties properties;
+    private final AiUsageLimiter usageLimiter;
     private final StringRedisTemplate redisTemplate;
 
     @Override
@@ -71,7 +67,7 @@ public class PayslipExplanationServiceImpl implements PayslipExplanationService 
             return new PayslipExplanationResponse(cached, Source.AI);
         }
 
-        Optional<String> answer = withinLimits(username)
+        Optional<String> answer = usageLimiter.tryAcquire(username)
                 ? generator.generate(INSTRUCTION, summary)
                 : Optional.empty();
         if (answer.isPresent() && !PayslipSummaryWriter.usesOnlyAmountsFrom(answer.get(), summary)) {
@@ -91,22 +87,6 @@ public class PayslipExplanationServiceImpl implements PayslipExplanationService 
                 .findByEmployee_IdAndMonthAndYear(payslip.getEmployeeId(), before.getMonthValue(), before.getYear())
                 .filter(payroll -> payroll.getStatus() != PayrollStatus.DRAFT)
                 .orElse(null);
-    }
-
-    /** Counts a call to the model against the caller's hour and, if that passes, against the day. */
-    private boolean withinLimits(String username) {
-        LocalDateTime now = LocalDateTime.now(Clock.systemUTC());
-        return count("ai:limit:user:" + username + ":" + HOUR.format(now), Duration.ofHours(1))
-                        <= properties.userHourlyLimit()
-                && count("ai:limit:day:" + now.toLocalDate(), Duration.ofDays(1)) <= properties.dailyLimit();
-    }
-
-    private long count(String key, Duration ttl) {
-        Long value = redisTemplate.opsForValue().increment(key);
-        if (value != null && value == 1) {
-            redisTemplate.expire(key, ttl);
-        }
-        return value == null ? Long.MAX_VALUE : value;
     }
 
     private static String hash(String text) {

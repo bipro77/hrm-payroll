@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   CAlert,
@@ -36,6 +36,17 @@ const FEATURES = [
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+function retryAfterSeconds(err: unknown): number {
+  if (!isAxiosError(err) || err.response?.status !== 429) {
+    return 0;
+  }
+  const seconds = Number(err.response.headers["retry-after"]);
+  return Number.isInteger(seconds) && seconds > 0 ? seconds : 0;
+}
+
+const formatWait = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+
 export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -49,6 +60,24 @@ export default function LoginPage() {
   const [validated, setValidated] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  // A deadline rather than a counter, so a throttled background tab still shows the right time.
+  const [lockedUntil, setLockedUntil] = useState(0);
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  const locked = secondsLeft > 0;
+
+  useEffect(() => {
+    if (!lockedUntil) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      const left = Math.max(0, Math.ceil((lockedUntil - Date.now()) / 1000));
+      setSecondsLeft(left);
+      if (left === 0) {
+        setLockedUntil(0);
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [lockedUntil]);
 
   const usernameError = useMemo(() => {
     const value = username.trim();
@@ -99,6 +128,12 @@ export default function LoginPage() {
       });
       navigate(redirectTo, { replace: true });
     } catch (err) {
+      const wait = retryAfterSeconds(err);
+      if (wait) {
+        setSecondsLeft(wait);
+        setLockedUntil(Date.now() + wait * 1000);
+        return;
+      }
       const timedOut = isAxiosError(err) && err.code === "ECONNABORTED";
       setError(
         timedOut
@@ -141,6 +176,13 @@ export default function LoginPage() {
                 {locationState?.message && (
                   <CAlert color="success" className="py-2" role="alert">
                     {locationState.message}
+                  </CAlert>
+                )}
+
+                {locked && (
+                  // role="timer" so that screen readers do not read out every second.
+                  <CAlert color="warning" className="py-2" role="timer">
+                    Too many login attempts. Try again in <strong>{formatWait(secondsLeft)}</strong>.
                   </CAlert>
                 )}
 
@@ -198,7 +240,7 @@ export default function LoginPage() {
                     </CInputGroup>
                   </div>
 
-                  <CButton color="primary" className="w-100" type="submit" disabled={loading}>
+                  <CButton color="primary" className="w-100" type="submit" disabled={loading || locked}>
                     {loading ? (
                       <>
                         <CSpinner size="sm" className="me-2" />
@@ -224,7 +266,7 @@ export default function LoginPage() {
                           variant="outline"
                           className="flex-fill"
                           type="button"
-                          disabled={loading}
+                          disabled={loading || locked}
                           onClick={() => signIn(account.username, demoPassword())}
                         >
                           {account.label}

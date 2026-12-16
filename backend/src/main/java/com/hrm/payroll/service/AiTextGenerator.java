@@ -11,6 +11,9 @@ public interface AiTextGenerator {
     /** The model's answer, or empty when it could not give a complete one. Never throws for provider errors. */
     Optional<String> generate(String instruction, String input);
 
+    /** Like {@link #generate}, but asks for the answer as JSON. The caller still has to validate it. */
+    Optional<String> generateJson(String instruction, String input);
+
     /** Identifies the model, so that cached answers are not reused after it changes. */
     String modelId();
 }

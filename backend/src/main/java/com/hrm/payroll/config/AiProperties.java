@@ -20,7 +20,7 @@ public record AiProperties(
         @DefaultValue("") String apiKey,
         @DefaultValue("gemini-3.5-flash-lite") @NotBlank String model,
         @DefaultValue("https://generativelanguage.googleapis.com") @NotBlank String baseUrl,
-        @DefaultValue("15s") @NotNull Duration timeout,
+        @DefaultValue("10s") @NotNull Duration timeout,
         @DefaultValue("20") @Min(1) int userHourlyLimit,
         @DefaultValue("200") @Min(1) int dailyLimit) {
 

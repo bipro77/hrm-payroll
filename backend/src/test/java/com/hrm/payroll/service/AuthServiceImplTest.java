@@ -13,6 +13,7 @@ import com.hrm.payroll.exception.AuthenticationFailedException;
 import com.hrm.payroll.exception.DuplicateResourceException;
 import com.hrm.payroll.repository.UserRepository;
 import com.hrm.payroll.security.CookieHelper;
+import com.hrm.payroll.exception.TooManyLoginAttemptsException;
 import com.hrm.payroll.security.LoginRateLimiter;
 import com.hrm.payroll.security.RoleSecurityService;
 import com.hrm.payroll.service.impl.AuthServiceImpl;
@@ -120,6 +121,23 @@ class AuthServiceImplTest {
     }
 
     @Test
+    void theFailureThatLocksTheAddressSaysHowLongToWait() {
+        AuthRequest request = AuthRequest.builder()
+                .username("admin")
+                .password("wrong")
+                .build();
+
+        when(rateLimiter.isAllowed(any())).thenReturn(true);
+        when(rateLimiter.lockoutSecondsRemaining(any())).thenReturn(900L);
+        when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
+                .thenThrow(new BadCredentialsException("Bad credentials"));
+
+        assertThatThrownBy(() -> authService.login(request, httpResponse))
+                .isInstanceOf(TooManyLoginAttemptsException.class);
+        verify(rateLimiter).recordFailure(any());
+    }
+
+    @Test
     void loginIsAuditedWhenRateLimited() {
         AuthRequest request = AuthRequest.builder()
                 .username("admin")
@@ -127,9 +145,11 @@ class AuthServiceImplTest {
                 .build();
 
         when(rateLimiter.isAllowed(any())).thenReturn(false);
+        when(rateLimiter.lockoutSecondsRemaining(any())).thenReturn(600L);
 
         assertThatThrownBy(() -> authService.login(request, httpResponse))
-                .isInstanceOf(AuthenticationFailedException.class);
+                .isInstanceOfSatisfying(TooManyLoginAttemptsException.class,
+                        ex -> assertThat(ex.getRetryAfterSeconds()).isEqualTo(600));
         verify(auditService).recordSecurityEvent(
                 eq(AuditAction.LOGIN_BLOCKED_RATE_LIMIT), eq("admin"), eq("USER"), isNull(), any());
         verify(authenticationManager, never()).authenticate(any());
