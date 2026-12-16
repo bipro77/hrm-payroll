@@ -320,6 +320,13 @@ GEMINI_API_KEY=your-key
 - An answer that states an amount the payslip does not contain is discarded, and the standard text is shown instead.
 - **Free tier:** Google may use what is sent to improve its products and people may review it, so do not use it for real salary data. Its terms also require a paid plan when the app is offered to users in the EEA, Switzerland or the UK. Check the [current terms](https://ai.google.dev/gemini-api/terms).
 
+### AI chat search
+
+With AI on, **Ask PayCore** answers questions such as "How many leave days do I have left?" (`POST /api/chat`). Gemini only says which of a fixed list of questions was asked; the answer is read from the database by the same services as the rest of the app, so the same access rules apply and no records are sent to Gemini. The question itself is sent, including any name typed in it. It reads only: nothing can be created, changed or approved from it.
+
+- Everyone: own leave balance, own leave requests, own released payslip
+- HR_MANAGER+: leave waiting for approval, draft payrolls, find an employee
+
 ### AI leave form filling
 
 With AI on (same settings as above), **Apply Leave** has a box where an employee can write, for example, "I need next Sunday and Monday off". `POST /api/leaves/draft` returns the type and dates to fill the form with, and saves nothing; the employee checks and submits as usual, under the usual rules. Java rejects past, reversed or unreadable dates. Without AI the box is hidden.

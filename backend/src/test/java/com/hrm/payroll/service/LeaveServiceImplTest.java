@@ -94,6 +94,26 @@ class LeaveServiceImplTest {
     }
 
     @Test
+    void theBalanceUsesTheSameCountingAsApplying() {
+        when(userRepository.findByUsername("emp")).thenReturn(Optional.of(employeeUser));
+        when(leaveRepository.findActiveLeavesOfTypeOverlapping(eq(10L), any(), any(), any()))
+                .thenReturn(List.of());
+        // Starts in the year before: only the two days inside 2027 count.
+        when(leaveRepository.findActiveLeavesOfTypeOverlapping(eq(10L), eq(LeaveType.ANNUAL), any(), any()))
+                .thenReturn(List.of(existing(LeaveType.ANNUAL, "2026-12-30", "2027-01-02")));
+
+        var balance = service.getMyBalance("emp", 2027);
+
+        assertThat(balance).extracting(b -> b.leaveType()).doesNotContain(LeaveType.UNPAID);
+        assertThat(balance).filteredOn(b -> b.leaveType() == LeaveType.ANNUAL)
+                .singleElement()
+                .satisfies(b -> {
+                    assertThat(b.used()).isEqualTo(2);
+                    assertThat(b.remaining()).isEqualTo(16);
+                });
+    }
+
+    @Test
     void leaveWithinAllowanceIsAccepted() {
         stubApply(List.of());
 

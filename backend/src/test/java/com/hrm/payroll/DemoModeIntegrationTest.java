@@ -201,6 +201,16 @@ class DemoModeIntegrationTest extends FullStackTestBase {
     }
 
     @Test
+    void aDemoUserMayUseChatSearchButNothingIsSentWithoutAi() {
+        String employee = token(DemoDataSeeder.EMPLOYEE_USERNAME, PASSWORD);
+
+        assertThat(call(HttpMethod.GET, "/api/chat", employee).getBody().get("available")).isEqualTo(false);
+        // Past the read-only filter and on to validation: the empty body is what is refused.
+        assertThat(call(HttpMethod.POST, "/api/chat", employee).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
     void onlyHrMayReviewDrafts() {
         String path = "/api/payroll/review?month=%d&year=%d"
                 .formatted(YearMonth.now().getMonthValue(), YearMonth.now().getYear());

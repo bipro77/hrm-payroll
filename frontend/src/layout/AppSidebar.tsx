@@ -13,6 +13,7 @@ import { MANAGER_ROLES } from "../auth/types";
 import Logo from "../components/Logo";
 import {
   cilBeachAccess,
+  cilSearch,
   cilCalendar,
   cilClock,
   cilDescription,
@@ -79,6 +80,7 @@ const AppSidebar = ({ visible, onVisibleChange }: AppSidebarProps) => {
         {/* ── Overview ─────────────────────────────────────────── */}
         <CNavTitle>Overview</CNavTitle>
         <SidebarLink to="/dashboard"><CIcon icon={cilSpeedometer} customClassName="nav-icon" />Dashboard</SidebarLink>
+        <SidebarLink to="/ask"><CIcon icon={cilSearch} customClassName="nav-icon" />Ask PayCore</SidebarLink>
 
         {/* ── HR Management (managers only) ─────────────────────── */}
         {isManager && (

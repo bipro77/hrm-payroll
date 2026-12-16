@@ -16,6 +16,7 @@ import PayrollPage      from "../views/payroll/PayrollPage";
 import MyPayslipsPage   from "../views/payroll/MyPayslipsPage";
 import AuditLogPage     from "../views/audit/AuditLogPage";
 import AboutPage        from "../views/about/AboutPage";
+import ChatSearchPage   from "../views/chat/ChatSearchPage";
 import LandingPage      from "../views/landing/LandingPage";
 
 // Layout & guards
@@ -44,6 +45,7 @@ const AppRoutes = () => {
 
         {/* Overview */}
         <Route path="dashboard" element={<DashboardPage />} />
+        <Route path="ask"       element={<ChatSearchPage />} />
 
         {/* HR Management */}
         <Route

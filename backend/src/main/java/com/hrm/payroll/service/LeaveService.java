@@ -1,11 +1,14 @@
 package com.hrm.payroll.service;
 
+import com.hrm.payroll.dto.LeaveBalance;
 import com.hrm.payroll.dto.LeaveRequest;
 import com.hrm.payroll.dto.LeaveResponse;
 import com.hrm.payroll.dto.LeaveReviewRequest;
 import com.hrm.payroll.enums.LeaveStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+
+import java.util.List;
 
 public interface LeaveService {
 
@@ -23,4 +26,7 @@ public interface LeaveService {
     Page<LeaveResponse> getAllLeaves(LeaveStatus status, Pageable pageable);
 
     LeaveResponse getLeaveById(Long leaveId, String username);
+
+    /** The caller's balance in one year for every leave type that has a yearly allowance. */
+    List<LeaveBalance> getMyBalance(String username, int year);
 }
