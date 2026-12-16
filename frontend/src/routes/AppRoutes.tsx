@@ -17,6 +17,7 @@ import MyPayslipsPage   from "../views/payroll/MyPayslipsPage";
 import AuditLogPage     from "../views/audit/AuditLogPage";
 import AboutPage        from "../views/about/AboutPage";
 import ChatSearchPage   from "../views/chat/ChatSearchPage";
+import ProfilePage      from "../views/profile/ProfilePage";
 import LandingPage      from "../views/landing/LandingPage";
 
 // Layout & guards
@@ -71,6 +72,7 @@ const AppRoutes = () => {
         />
 
         {/* My Account */}
+        <Route path="profile"         element={<ProfilePage />} />
         <Route path="my-leaves"       element={<MyLeavesPage />} />
         <Route path="my-payslips"     element={<MyPayslipsPage />} />
         <Route path="change-password" element={<ChangePasswordPage />} />

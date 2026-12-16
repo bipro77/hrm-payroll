@@ -24,6 +24,7 @@ public enum AuditAction {
     // ── Employees ────────────────────────────────────────────────────────────
     EMPLOYEE_CREATED,
     EMPLOYEE_DELETED,
+    PROFILE_CONTACT_UPDATED,
 
     // ── Payroll ──────────────────────────────────────────────────────────────
     PAYROLL_GENERATED,
