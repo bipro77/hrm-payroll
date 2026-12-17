@@ -806,7 +806,7 @@ export default function AttendancePage() {
       {error   && <CAlert color="danger"  dismissible onClose={() => setError("")}>{error}</CAlert>}
 
       {isHR ? (
-        <CTabs activeItemKey="my">
+        <CTabs defaultActiveItemKey="my">
           <CTabList variant="tabs" className="mb-3">
             <CTab itemKey="my">My Attendance</CTab>
             <CTab itemKey="all">Manage Attendance</CTab>
