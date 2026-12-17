@@ -25,3 +25,17 @@ export function formatDate(value: string | null | undefined): string {
   if (Number.isNaN(date.getTime())) return "—";
   return `${String(date.getDate()).padStart(2, "0")} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
 }
+
+/** "just now", "5 min ago", "3 h ago", "2 d ago", then the date itself after a week. */
+export function timeAgo(value: string | null | undefined, now: number = Date.now()): string {
+  if (!value) return "—";
+  const then = new Date(value).getTime();
+  if (Number.isNaN(then)) return "—";
+  const minutes = Math.floor(Math.max(0, now - then) / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.floor(hours / 24);
+  return days < 7 ? `${days} d ago` : formatDate(value);
+}

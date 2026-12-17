@@ -18,6 +18,7 @@ import com.hrm.payroll.security.RoleSecurityService;
 import com.hrm.payroll.service.AuditService;
 import com.hrm.payroll.service.EmailService;
 import com.hrm.payroll.service.EmployeeOnboardingService;
+import com.hrm.payroll.service.ReportingLine;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -56,6 +57,7 @@ public class EmployeeOnboardingServiceImpl implements EmployeeOnboardingService 
     private final RoleSecurityService roleSecurityService;
     private final EmailService emailService;
     private final AuditService auditService;
+    private final ReportingLine reportingLine;
 
     /** Keeps the email usable as a username and as the audit actor name (VARCHAR 100). */
     private static final int MAX_LOGIN_EMAIL_LENGTH = 100;
@@ -87,6 +89,8 @@ public class EmployeeOnboardingServiceImpl implements EmployeeOnboardingService 
                 .designation(request.getDesignation())
                 .salary(request.getSalary())
                 .joiningDate(request.getJoiningDate() != null ? request.getJoiningDate() : LocalDate.now())
+                .manager(request.getManagerId() != null
+                        ? reportingLine.resolveManager(null, request.getManagerId()) : null)
                 .build());
         auditService.record(AuditAction.EMPLOYEE_CREATED, "EMPLOYEE", String.valueOf(employee.getId()),
                 "account=" + request.isCreateAccount());
@@ -201,6 +205,7 @@ public class EmployeeOnboardingServiceImpl implements EmployeeOnboardingService 
                 .designation(e.getDesignation())
                 .salary(e.getSalary())
                 .joiningDate(e.getJoiningDate())
+                .managerId(e.getManager() != null ? e.getManager().getId() : null)
                 .hasAccount(hasAccount)
                 .invitationPending(false)
                 .build();

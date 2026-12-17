@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatMoney } from "./format";
+import { formatDate, formatMoney, timeAgo } from "./format";
 
 describe("formatMoney", () => {
   it("adds the dollar sign and separators", () => {
@@ -19,5 +19,32 @@ describe("formatDate", () => {
   it("shows a dash for nothing or nonsense", () => {
     expect(formatDate(null)).toBe("—");
     expect(formatDate("soon")).toBe("—");
+  });
+});
+
+describe("timeAgo", () => {
+  const now = new Date("2026-12-17T12:00:00Z").getTime();
+  const ago = (ms: number) => new Date(now - ms).toISOString();
+
+  it.each([
+    [10_000, "just now"],
+    [5 * 60_000, "5 min ago"],
+    [3 * 3_600_000, "3 h ago"],
+    [2 * 86_400_000, "2 d ago"],
+  ])("%d ms ago reads %s", (ms, expected) => {
+    expect(timeAgo(ago(ms), now)).toBe(expected);
+  });
+
+  it("falls back to the date after a week", () => {
+    expect(timeAgo("2026-12-01T10:00:00Z", now)).toBe("01 Dec 2026");
+  });
+
+  it("does not show the future as negative time", () => {
+    expect(timeAgo(new Date(now + 60_000).toISOString(), now)).toBe("just now");
+  });
+
+  it("gives a dash when there is no usable time", () => {
+    expect(timeAgo(null)).toBe("—");
+    expect(timeAgo("not a date")).toBe("—");
   });
 });

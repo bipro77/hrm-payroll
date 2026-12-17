@@ -15,6 +15,7 @@ import {
   cilBeachAccess,
   cilChatBubble,
   cilPhone,
+  cilSitemap,
   cilSearch,
   cilCalendar,
   cilClock,
@@ -91,6 +92,7 @@ const AppSidebar = ({ visible, onVisibleChange }: AppSidebarProps) => {
           {unread > 0 && <span className="badge bg-primary ms-auto">{unread}</span>}
         </SidebarLink>
         <SidebarLink to="/calls"><CIcon icon={cilPhone} customClassName="nav-icon" />Calls</SidebarLink>
+        <SidebarLink to="/org-chart"><CIcon icon={cilSitemap} customClassName="nav-icon" />Org chart</SidebarLink>
 
         {/* ── HR Management (managers only) ─────────────────────── */}
         {isManager && (

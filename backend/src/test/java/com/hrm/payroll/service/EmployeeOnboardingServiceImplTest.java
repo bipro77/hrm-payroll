@@ -16,6 +16,7 @@ import com.hrm.payroll.repository.UserRepository;
 import com.hrm.payroll.security.RoleSecurityService;
 import com.hrm.payroll.service.impl.EmployeeOnboardingServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
+import com.hrm.payroll.service.ReportingLine;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -53,6 +54,7 @@ class EmployeeOnboardingServiceImplTest {
     @Mock private RoleSecurityService roleSecurityService;
     @Mock private EmailService emailService;
     @Mock private AuditService auditService;
+    @Mock private ReportingLine reportingLine;
 
     private static final String PASSWORD = "Temp#Pass1";
 
@@ -61,7 +63,7 @@ class EmployeeOnboardingServiceImplTest {
     @BeforeEach
     void setUp() {
         service = new EmployeeOnboardingServiceImpl(employeeRepository, userRepository, tokenRepository,
-                passwordEncoder, roleSecurityService, emailService, auditService);
+                passwordEncoder, roleSecurityService, emailService, auditService, reportingLine);
         ReflectionTestUtils.setField(service, "invitationExpirationMs", 48L * 3_600_000L);
     }
 
@@ -322,5 +324,18 @@ class EmployeeOnboardingServiceImplTest {
                 .when(emailService).sendAccountInvitationEmail(anyString(), anyString(), anyString(), anyLong());
 
         assertThatThrownBy(() -> service.resendInvitation(10L)).hasMessageContaining("smtp down");
+    }
+
+    @Test
+    void theChosenManagerIsCheckedAndStored() {
+        Employee boss = Employee.builder().id(1L).name("Boss").email("b@example.com").build();
+        when(reportingLine.resolveManager(null, 1L)).thenReturn(boss);
+        when(employeeRepository.save(any(Employee.class))).thenAnswer(inv -> inv.getArgument(0));
+        OnboardEmployeeRequest request = request(false);
+        request.setManagerId(1L);
+
+        OnboardEmployeeResponse response = service.onboard(request);
+
+        assertThat(response.employee().getManagerId()).isEqualTo(1L);
     }
 }

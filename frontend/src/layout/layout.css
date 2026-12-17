@@ -27,3 +27,33 @@
     padding-left: 0;
   }
 }
+
+/* Notification bell */
+.notification-badge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  font-size: 0.65rem;
+  padding: 0.2rem 0.4rem;
+  line-height: 1;
+}
+
+.notification-menu {
+  width: 22rem;
+  max-width: calc(100vw - 1.5rem);
+}
+
+.notification-list {
+  max-height: 24rem;
+  overflow-y: auto;
+}
+
+.notification-item {
+  white-space: normal;
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--cui-border-color-translucent, var(--cui-border-color));
+}
+
+.notification-item.unread {
+  background: var(--cui-primary-bg-subtle);
+}

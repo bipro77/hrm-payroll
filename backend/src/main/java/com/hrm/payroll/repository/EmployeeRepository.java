@@ -125,6 +125,14 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
      */
     List<Employee> findByDepartmentAndSalaryGreaterThan(String department, Double salary);
 
+    /** The org chart: names, titles and who reports to whom, and nothing private. */
+    @Query("""
+            SELECT new com.hrm.payroll.dto.OrgNode(e.id, e.name, e.designation, e.department, m.id)
+            FROM Employee e LEFT JOIN e.manager m
+            ORDER BY e.name, e.id
+            """)
+    List<com.hrm.payroll.dto.OrgNode> findOrgNodes();
+
     /** Matches part of the name, email or department, ignoring case. */
     Page<Employee> findByNameContainingIgnoreCaseOrEmailContainingIgnoreCaseOrDepartmentContainingIgnoreCase(
             String name, String email, String department, Pageable pageable);

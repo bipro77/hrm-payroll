@@ -3,6 +3,8 @@ package com.hrm.payroll.service.impl;
 import com.hrm.payroll.config.PayrollRates;
 import com.hrm.payroll.dto.*;
 import com.hrm.payroll.entity.Employee;
+import com.hrm.payroll.enums.NotificationType;
+import com.hrm.payroll.service.NotificationService;
 import com.hrm.payroll.entity.Leave;
 import com.hrm.payroll.entity.Payroll;
 import com.hrm.payroll.entity.Role;
@@ -57,6 +59,7 @@ public class PayrollServiceImpl implements PayrollService {
     // The working calendar (leave.*): the salary divisor and the unpaid-leave deduction must count
     // days the same way, otherwise a weekend inside an unpaid leave would be over-deducted.
     private final LeaveDayCalculator   dayCalculator;
+    private final NotificationService  notifications;
 
     // ── Scale for intermediate BigDecimal operations ──────────────────────────
     private static final int SCALE = 2;
@@ -298,6 +301,11 @@ public class PayrollServiceImpl implements PayrollService {
         Payroll saved = payrollRepository.save(payroll);
         auditService.record(AuditAction.PAYROLL_STATUS_CHANGED, "PAYROLL", String.valueOf(saved.getId()),
                 current + " -> " + requested);
+
+        // A draft is hidden from the employee, so they hear about the payslip only once it is released.
+        if (requested == PayrollStatus.FINALIZED) {
+            notifyPayslipReady(saved);
+        }
 
         return toFullResponse(saved);
     }
@@ -624,6 +632,14 @@ public class PayrollServiceImpl implements PayrollService {
             throw new BadRequestException("Your account is not linked to an employee profile");
         }
         return user.getEmployee();
+    }
+
+    private void notifyPayslipReady(Payroll payroll) {
+        String period = java.time.Month.of(payroll.getMonth())
+                .getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH) + " " + payroll.getYear();
+        userRepository.findByEmployee_Id(payroll.getEmployee().getId()).ifPresent(user ->
+                notifications.notify(List.of(user.getId()), NotificationType.PAYSLIP_READY,
+                        "Payslip ready", "Your payslip for " + period + " is ready to view.", "/my-payslips"));
     }
 
     private String monthYearLabel(int month, int year) {

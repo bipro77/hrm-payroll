@@ -1,0 +1,205 @@
+/* A pure-CSS tree: each list item draws the short lines that join it to its parent. */
+.org-scroll {
+  overflow-x: auto;
+  padding-bottom: 1rem;
+}
+
+.org-tree {
+  --org-line: var(--cui-border-color, #ccc);
+  display: flex;
+  justify-content: center;
+  min-width: max-content;
+  margin: 0 auto;
+}
+
+.org-tree ul {
+  display: flex;
+  justify-content: center;
+  position: relative;
+  margin: 0;
+  padding: 1.25rem 0 0;
+  list-style: none;
+}
+
+.org-tree li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 1.25rem 0.5rem 0;
+}
+
+/* The line up from a person, and the bar across the top that joins siblings. */
+.org-tree li::before,
+.org-tree li::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 50%;
+  width: 50%;
+  height: 1.25rem;
+  border-top: 2px solid var(--org-line);
+}
+
+.org-tree li::after {
+  right: auto;
+  left: 50%;
+  border-left: 2px solid var(--org-line);
+}
+
+.org-tree li:only-child::before,
+.org-tree li:only-child::after {
+  display: none;
+}
+
+.org-tree li:only-child {
+  padding-top: 0;
+}
+
+.org-tree li:first-child::before,
+.org-tree li:last-child::after {
+  border: 0 none;
+}
+
+.org-tree li:last-child::before {
+  border-right: 2px solid var(--org-line);
+  border-radius: 0 0.4rem 0 0;
+}
+
+.org-tree li:first-child::after {
+  border-radius: 0.4rem 0 0 0;
+}
+
+/* The line down from a parent to its row of reports. */
+.org-tree ul ul::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 1.25rem;
+  border-left: 2px solid var(--org-line);
+}
+
+/* The tops of the chart are not joined to anything. */
+.org-tree > ul {
+  padding-top: 0;
+}
+
+.org-tree > ul > li {
+  padding-top: 0;
+}
+
+.org-tree > ul > li::before,
+.org-tree > ul > li::after {
+  display: none;
+}
+
+.org-card {
+  position: relative;
+  min-width: 10.5rem;
+  max-width: 12rem;
+  padding: 0.85rem 0.75rem 0.7rem;
+  text-align: center;
+  background: var(--cui-body-bg);
+  border: 1px solid var(--org-line);
+  border-radius: 0.6rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.org-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  margin-bottom: 0.4rem;
+  color: #fff;
+  font-weight: 600;
+  font-size: 0.95rem;
+  border-radius: 50%;
+}
+
+.org-name {
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.org-title {
+  font-size: 0.8rem;
+  color: var(--cui-secondary-color);
+  margin-bottom: 0.35rem;
+}
+
+.org-dept {
+  font-weight: 500;
+}
+
+.org-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  margin-top: 0.5rem;
+  padding: 0.1rem 0.5rem;
+  font-size: 0.75rem;
+  color: var(--cui-secondary-color);
+  background: transparent;
+  border: 1px solid var(--org-line);
+  border-radius: 1rem;
+}
+
+.org-toggle:hover {
+  color: var(--cui-primary);
+  border-color: var(--cui-primary);
+}
+
+/* A phone has no room for a wide tree: stack it as an indented list instead. */
+@media (max-width: 767.98px) {
+  .org-tree {
+    display: block;
+    min-width: 0;
+  }
+
+  .org-tree ul {
+    display: block;
+    margin-left: 1.1rem;
+    padding: 0 0 0 0.9rem;
+    border-left: 2px solid var(--org-line);
+  }
+
+  .org-tree > ul {
+    margin-left: 0;
+    border-left: 0;
+    padding-left: 0;
+  }
+
+  .org-tree li,
+  .org-tree > ul > li {
+    display: block;
+    padding: 0.6rem 0 0;
+  }
+
+  .org-tree li::before,
+  .org-tree li::after,
+  .org-tree ul ul::before {
+    display: none;
+  }
+
+  .org-card {
+    max-width: none;
+    text-align: left;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 0.75rem;
+    align-items: center;
+  }
+
+  .org-avatar {
+    grid-row: span 3;
+    margin-bottom: 0;
+  }
+
+  .org-dept,
+  .org-toggle {
+    justify-self: start;
+  }
+}

@@ -11,6 +11,8 @@ import com.hrm.payroll.entity.User;
 import com.hrm.payroll.enums.AuditAction;
 import com.hrm.payroll.enums.LeaveStatus;
 import com.hrm.payroll.enums.LeaveType;
+import com.hrm.payroll.enums.NotificationType;
+import com.hrm.payroll.service.NotificationService;
 import com.hrm.payroll.exception.BadRequestException;
 import com.hrm.payroll.exception.ResourceNotFoundException;
 import com.hrm.payroll.repository.EmployeeRepository;
@@ -41,6 +43,7 @@ public class LeaveServiceImpl implements LeaveService {
     private final EmployeeRepository  employeeRepository;
     private final AuditService        auditService;
     private final LeaveDayCalculator  dayCalculator;
+    private final NotificationService notifications;
 
     // ==============================
     // APPLY
@@ -80,7 +83,9 @@ public class LeaveServiceImpl implements LeaveService {
                 .reason(request.getReason())
                 .build();
 
-        return toResponse(leaveRepository.save(leave));
+        Leave saved = leaveRepository.save(leave);
+        notifyReviewers(saved, user);
+        return toResponse(saved);
     }
 
     // ==============================
@@ -99,7 +104,9 @@ public class LeaveServiceImpl implements LeaveService {
         leave.setReviewedAt(LocalDateTime.now());
         leave.setReviewRemarks(request.getRemarks());
 
-        return toResponse(leaveRepository.save(leave));
+        Leave saved = leaveRepository.save(leave);
+        notifyApplicant(saved, NotificationType.LEAVE_APPROVED, "Leave approved", "was approved");
+        return toResponse(saved);
     }
 
     // ==============================
@@ -118,7 +125,9 @@ public class LeaveServiceImpl implements LeaveService {
         leave.setReviewedAt(LocalDateTime.now());
         leave.setReviewRemarks(request.getRemarks());
 
-        return toResponse(leaveRepository.save(leave));
+        Leave saved = leaveRepository.save(leave);
+        notifyApplicant(saved, NotificationType.LEAVE_REJECTED, "Leave not approved", "was not approved");
+        return toResponse(saved);
     }
 
     // ==============================
@@ -229,6 +238,31 @@ public class LeaveServiceImpl implements LeaveService {
     // ==============================
     // PRIVATE HELPERS
     // ==============================
+
+    /** Tells everyone who can review leave, except the applicant, that a request is waiting. */
+    private void notifyReviewers(Leave leave, User applicant) {
+        List<Role> reviewerRoles = Arrays.stream(Role.values()).filter(r -> r.isAtLeast(Role.HR_MANAGER)).toList();
+        List<Long> reviewers = userRepository.findByRoleInAndActiveTrue(reviewerRoles).stream()
+                .map(User::getId)
+                .filter(id -> !id.equals(applicant.getId()))
+                .toList();
+        notifications.notify(reviewers, NotificationType.LEAVE_REQUESTED, "New leave request",
+                leave.getEmployee().getName() + " asked for " + describe(leave) + ".", "/leaves");
+    }
+
+    /** Tells the person who applied what was decided. An employee with no account has no one to tell. */
+    private void notifyApplicant(Leave leave, NotificationType type, String title, String outcome) {
+        userRepository.findByEmployee_Id(leave.getEmployee().getId()).ifPresent(applicant ->
+                notifications.notify(List.of(applicant.getId()), type, title,
+                        "Your " + describe(leave) + " " + outcome + ".", "/my-leaves"));
+    }
+
+    private static String describe(Leave leave) {
+        String type = leave.getLeaveType().name().toLowerCase().replace('_', ' ');
+        return leave.getStartDate().equals(leave.getEndDate())
+                ? type + " leave on " + leave.getStartDate()
+                : type + " leave from " + leave.getStartDate() + " to " + leave.getEndDate();
+    }
 
     private User findUser(String username) {
         return userRepository.findByUsername(username)

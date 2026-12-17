@@ -10,13 +10,16 @@ import com.hrm.payroll.entity.User;
 import com.hrm.payroll.enums.AttendanceStatus;
 import com.hrm.payroll.enums.LeaveStatus;
 import com.hrm.payroll.enums.LeaveType;
+import com.hrm.payroll.enums.NotificationType;
 import com.hrm.payroll.enums.PayrollStatus;
 import com.hrm.payroll.repository.AttendanceRepository;
 import com.hrm.payroll.repository.EmployeeRepository;
 import com.hrm.payroll.repository.LeaveRepository;
+import com.hrm.payroll.repository.NotificationRepository;
 import com.hrm.payroll.repository.PayrollRepository;
 import com.hrm.payroll.repository.UserRepository;
 import com.hrm.payroll.service.LeaveDayCalculator;
+import com.hrm.payroll.service.NotificationService;
 import com.hrm.payroll.service.PayrollService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -62,6 +65,8 @@ public class DemoDataSeeder implements CommandLineRunner {
     private final LeaveRepository leaveRepository;
     private final PayrollRepository payrollRepository;
     private final PayrollService payrollService;
+    private final NotificationService notificationService;
+    private final NotificationRepository notificationRepository;
     private final LeaveDayCalculator dayCalculator;
     private final PasswordEncoder passwordEncoder;
     private final TransactionTemplate transaction;
@@ -69,7 +74,9 @@ public class DemoDataSeeder implements CommandLineRunner {
 
     public DemoDataSeeder(EmployeeRepository employeeRepository, UserRepository userRepository,
                           AttendanceRepository attendanceRepository, LeaveRepository leaveRepository,
-                          PayrollService payrollService, LeaveDayCalculator dayCalculator,
+                          PayrollService payrollService, NotificationService notificationService,
+                          NotificationRepository notificationRepository,
+                          LeaveDayCalculator dayCalculator,
                           PayrollRepository payrollRepository,
                           PasswordEncoder passwordEncoder, TransactionTemplate transaction,
                           @Value("${demo.password:}") String password) {
@@ -79,6 +86,8 @@ public class DemoDataSeeder implements CommandLineRunner {
         this.leaveRepository = leaveRepository;
         this.payrollRepository = payrollRepository;
         this.payrollService = payrollService;
+        this.notificationService = notificationService;
+        this.notificationRepository = notificationRepository;
         this.dayCalculator = dayCalculator;
         this.passwordEncoder = passwordEncoder;
         this.transaction = transaction;
@@ -113,6 +122,9 @@ public class DemoDataSeeder implements CommandLineRunner {
             List<Employee> staff = DEMO_EMAILS.stream()
                     .flatMap(email -> employeeRepository.findByEmail(email).stream())
                     .toList();
+            // A demo that was set up before the org chart and notifications existed gets them too.
+            arrangeOrgChart(staff);
+            addSampleNotifications();
 
             for (Employee person : staff) {
                 thisMonth.minusMonths(1).atDay(1).datesUntil(today.plusDays(1))
@@ -199,6 +211,8 @@ public class DemoDataSeeder implements CommandLineRunner {
         staff.add(employee("Imran Chowdhury", "imran", "IT", "QA Engineer", 40000, joined));
         staff.add(employee("Farzana Akter", "farzana", "Admin", "Office Executive", 32000, joined));
 
+        arrangeOrgChart(staff);
+
         User hr = account(HR_USERNAME, Role.HR_MANAGER, staff.get(0));
         account(EMPLOYEE_USERNAME, Role.EMPLOYEE, staff.get(1));
 
@@ -228,6 +242,40 @@ public class DemoDataSeeder implements CommandLineRunner {
         for (Employee person : staff) {
             generatePayslip(person, lastMonth);
         }
+    }
+
+    /**
+     * HR at the top, most of the team under them, QA under the engineer. Only done while nobody
+     * has a manager yet, so it never overwrites an arrangement someone chose. The staff list is in
+     * the order of {@link #DEMO_EMAILS}.
+     */
+    private void arrangeOrgChart(List<Employee> staff) {
+        if (staff.size() != DEMO_EMAILS.size() || staff.stream().anyMatch(e -> e.getManager() != null)) {
+            return;
+        }
+        for (int i : new int[] {1, 2, 4}) {
+            staff.get(i).setManager(staff.get(0));
+        }
+        staff.get(3).setManager(staff.get(1));
+        employeeRepository.saveAll(staff);
+    }
+
+    /** A few notifications so the bell is not empty on a first visit. Only when there are none at all. */
+    private void addSampleNotifications() {
+        if (notificationRepository.count() > 0) {
+            return;
+        }
+        User hr = userRepository.findByUsername(HR_USERNAME).orElse(null);
+        User arif = userRepository.findByUsername(EMPLOYEE_USERNAME).orElse(null);
+        if (hr == null || arif == null) {
+            return;
+        }
+        notificationService.notify(List.of(hr.getId()), NotificationType.LEAVE_REQUESTED,
+                "New leave request", "Arif Hossain asked for annual leave.", "/leaves");
+        notificationService.notify(List.of(hr.getId()), NotificationType.LEAVE_REQUESTED,
+                "New leave request", "Imran Chowdhury asked for sick leave.", "/leaves");
+        notificationService.notify(List.of(arif.getId()), NotificationType.LEAVE_APPROVED,
+                "Leave approved", "Your casual leave was approved.", "/my-leaves");
     }
 
     private Employee employee(String name, String mailbox, String department, String designation,

@@ -23,9 +23,18 @@ const PASSWORD = "Temp#Pass1";
 const bob = { id: 2, name: "Bob Khan", email: "bob@example.com", hasAccount: true, invitationPending: true };
 const carol = { id: 3, name: "Carol Das", email: "carol@example.com", hasAccount: true, invitationPending: false };
 
+const people = [
+  { id: 1, name: "Alice Rahman", designation: "Accountant", department: "Finance", managerId: null },
+  { id: 2, name: "Bob Khan", designation: null, department: null, managerId: 1 },
+];
+
+/** The list endpoint answers with a page; the org chart endpoint, which fills "Reports to", with people. */
 function listOf(content: unknown[], totalElements = content.length) {
-  api.get.mockResolvedValue({ data: { content, totalElements } });
+  api.get.mockImplementation((url: string) =>
+    Promise.resolve({ data: url === "/org-chart" ? people : { content, totalElements } }));
 }
+
+const listCalls = () => api.get.mock.calls.filter(([url]) => url === "/employees");
 
 function httpError(status: number, message: string): AxiosError {
   const response = { status, data: { message }, statusText: "", headers: {}, config: {} } as AxiosResponse;
@@ -156,7 +165,7 @@ describe("EmployeePage", () => {
         ),
       );
       expect(await screen.findByText(/Give them the temporary password/)).toBeInTheDocument();
-      expect(api.get).toHaveBeenCalledTimes(2);
+      expect(listCalls()).toHaveLength(2);
     });
 
     it("adds an employee without a login when the account box is unticked", async () => {
@@ -259,7 +268,7 @@ describe("EmployeePage", () => {
         }),
       );
       expect(await screen.findByText(/Account created for Alice Rahman/)).toBeInTheDocument();
-      expect(api.get).toHaveBeenCalledTimes(2);
+      expect(listCalls()).toHaveLength(2);
     });
 
     it("shows the server's message when the account cannot be created", async () => {
@@ -321,7 +330,7 @@ describe("EmployeePage", () => {
 
       await waitFor(() => expect(api.delete).toHaveBeenCalledWith("/employees/1"));
       expect(await screen.findByText("Employee deleted successfully")).toBeInTheDocument();
-      expect(api.get).toHaveBeenCalledTimes(2);
+      expect(listCalls()).toHaveLength(2);
     });
 
     it("shows the server's message when the delete is refused", async () => {
@@ -359,6 +368,49 @@ describe("EmployeePage", () => {
       );
       expect(await screen.findByText("Employee updated successfully")).toBeInTheDocument();
       expect(await screen.findByText("Accounts")).toBeInTheDocument();
+    });
+
+    it("saves the manager chosen in Reports to", async () => {
+      const user = userEvent.setup();
+      api.put.mockResolvedValue({ data: { ...bob, managerId: 1 } });
+      await renderPage();
+
+      await user.click(screen.getByLabelText("Edit Bob Khan"));
+      const modal = within(await openDialog());
+      await waitFor(() => expect(modal.getByRole("option", { name: /Alice Rahman/ })).toBeInTheDocument());
+      await user.selectOptions(modal.getByLabelText("Reports to"), "1");
+      await user.click(modal.getByRole("button", { name: "Save changes" }));
+
+      await waitFor(() =>
+        expect(api.put).toHaveBeenCalledWith("/employees/2", expect.objectContaining({ managerId: 1 })),
+      );
+    });
+
+    it("does not offer the person being edited as their own manager", async () => {
+      const user = userEvent.setup();
+      await renderPage();
+
+      await user.click(screen.getByLabelText("Edit Alice Rahman"));
+      const modal = within(await openDialog());
+      await waitFor(() => expect(modal.getByRole("option", { name: /Bob Khan/ })).toBeInTheDocument());
+
+      expect(modal.queryByRole("option", { name: /Alice Rahman/ })).not.toBeInTheDocument();
+    });
+
+    it("keeps the current manager when the form is saved without touching it", async () => {
+      const user = userEvent.setup();
+      listOf([{ ...bob, managerId: 1 }]);
+      api.put.mockResolvedValue({ data: { ...bob, managerId: 1 } });
+      render(<ToastProvider><EmployeePage /></ToastProvider>);
+      await screen.findByText("Bob Khan");
+
+      await user.click(screen.getByLabelText("Edit Bob Khan"));
+      const modal = within(await openDialog());
+      await user.click(modal.getByRole("button", { name: "Save changes" }));
+
+      await waitFor(() =>
+        expect(api.put).toHaveBeenCalledWith("/employees/2", expect.objectContaining({ managerId: 1 })),
+      );
     });
   });
 });
