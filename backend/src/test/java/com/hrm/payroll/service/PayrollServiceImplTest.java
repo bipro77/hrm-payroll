@@ -10,7 +10,10 @@ import com.hrm.payroll.entity.Payroll;
 import com.hrm.payroll.entity.Role;
 import com.hrm.payroll.entity.User;
 import com.hrm.payroll.enums.AuditAction;
+import com.hrm.payroll.enums.NotificationType;
 import com.hrm.payroll.enums.PayrollStatus;
+import com.hrm.payroll.dto.PayrollStatusUpdateRequest;
+import com.hrm.payroll.service.NotificationService;
 import com.hrm.payroll.exception.BadRequestException;
 import com.hrm.payroll.exception.DuplicateResourceException;
 import com.hrm.payroll.exception.PayslipNotReleasedException;
@@ -62,6 +65,7 @@ class PayrollServiceImplTest {
     private final AttendanceRepository attendanceRepository = mock(AttendanceRepository.class);
     private final LeaveRepository leaveRepository = mock(LeaveRepository.class);
     private final AuditService auditService = mock(AuditService.class);
+    private final NotificationService notifications = mock(NotificationService.class);
 
     private Employee employee;
     private User hr;
@@ -81,7 +85,7 @@ class PayrollServiceImplTest {
     private PayrollServiceImpl serviceWith(PayrollRates rates) {
         return new PayrollServiceImpl(payrollRepository, employeeRepository, userRepository,
                 attendanceRepository, leaveRepository, auditService, rates,
-                new LeaveDayCalculator(SAT_SUN));
+                new LeaveDayCalculator(SAT_SUN), notifications);
     }
 
     private PayrollRequest october() {
@@ -228,7 +232,7 @@ class PayrollServiceImplTest {
                 Set.of(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY), Set.of(LocalDate.of(2026, 10, 1)));
         PayrollServiceImpl service = new PayrollServiceImpl(payrollRepository, employeeRepository,
                 userRepository, attendanceRepository, leaveRepository, auditService, DEFAULT_RATES,
-                new LeaveDayCalculator(withHoliday));
+                new LeaveDayCalculator(withHoliday), notifications);
         absentOn(LocalDate.of(2026, 10, 1));
 
         assertThat(service.generatePayroll(october(), "hr").getAbsentDays()).isEqualByComparingTo("0");
@@ -255,7 +259,7 @@ class PayrollServiceImplTest {
                 Set.of(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY), Set.of(LocalDate.of(2026, 10, 1)));
         PayrollServiceImpl service = new PayrollServiceImpl(payrollRepository, employeeRepository,
                 userRepository, attendanceRepository, leaveRepository, auditService, DEFAULT_RATES,
-                new LeaveDayCalculator(withHoliday));
+                new LeaveDayCalculator(withHoliday), notifications);
 
         // Thu 1 Oct 2026 is a holiday, so October has 21 working days instead of 22.
         assertThat(service.generatePayroll(october(), "hr").getWorkingDays()).isEqualTo(21);
@@ -399,5 +403,53 @@ class PayrollServiceImplTest {
     private String monthLabel() {
         // Mirrors PayrollServiceImpl.monthYearLabel (MM/yyyy) for October 2026.
         return "10/2026";
+    }
+
+    // ── Notifications ────────────────────────────────────────────────────────
+
+    private PayrollStatusUpdateRequest statusRequest(PayrollStatus status) {
+        return PayrollStatusUpdateRequest.builder().status(status).build();
+    }
+
+    @Test
+    void finalisingAPayslipTellsTheEmployee() {
+        storedPayroll();
+        User owner = User.builder().id(3L).username("emp").role(Role.EMPLOYEE).employee(employee).build();
+        when(userRepository.findByEmployee_Id(7L)).thenReturn(Optional.of(owner));
+        when(payrollRepository.save(any(Payroll.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        serviceWith(DEFAULT_RATES).updateStatus(5L, statusRequest(PayrollStatus.FINALIZED), "hr");
+
+        verify(notifications).notify(eq(List.of(3L)), eq(NotificationType.PAYSLIP_READY),
+                any(), org.mockito.ArgumentMatchers.contains("October 2026"), eq("/my-payslips"));
+    }
+
+    @Test
+    void markingAPayslipPaidDoesNotNotifyAgain() {
+        storedPayroll().setStatus(PayrollStatus.FINALIZED);
+        when(payrollRepository.save(any(Payroll.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        serviceWith(DEFAULT_RATES).updateStatus(5L, statusRequest(PayrollStatus.PAID), "hr");
+
+        verify(notifications, never()).notify(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void generatingADraftDoesNotNotifyBecauseTheEmployeeCannotSeeIt() {
+        serviceWith(DEFAULT_RATES).generatePayroll(
+                PayrollRequest.builder().employeeId(7L).month(10).year(2026).build(), "hr");
+
+        verify(notifications, never()).notify(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void anEmployeeWithoutAnAccountIsNotNotifiedAboutAFinalisedPayslip() {
+        storedPayroll();
+        when(userRepository.findByEmployee_Id(7L)).thenReturn(Optional.empty());
+        when(payrollRepository.save(any(Payroll.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        serviceWith(DEFAULT_RATES).updateStatus(5L, statusRequest(PayrollStatus.FINALIZED), "hr");
+
+        verify(notifications, never()).notify(any(), any(), any(), any(), any());
     }
 }

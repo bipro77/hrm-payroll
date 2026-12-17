@@ -39,6 +39,7 @@ import TableSkeleton from "../../components/TableSkeleton";
 import EmptyState from "../../components/EmptyState";
 import TemporaryPasswordField from "../../components/TemporaryPasswordField";
 import { isAcceptablePassword } from "../../utils/password";
+import ManagerSelect from "./ManagerSelect";
 
 interface Employee {
   id: number;
@@ -48,6 +49,7 @@ interface Employee {
   designation?: string;
   salary?: number;
   joiningDate?: string;
+  managerId?: number | null;
   hasAccount?: boolean;
   invitationPending?: boolean;
 }
@@ -69,6 +71,7 @@ const emptyForm: EmployeeForm = {
   designation: "",
   salary: 0,
   joiningDate: "",
+  managerId: null,
 };
 
 export default function EmployeePage() {
@@ -140,6 +143,7 @@ export default function EmployeePage() {
       designation: employee.designation ?? "",
       salary: employee.salary ?? 0,
       joiningDate: employee.joiningDate ?? "",
+      managerId: employee.managerId ?? null,
     });
   };
 
@@ -154,6 +158,8 @@ export default function EmployeePage() {
       [field]: field === "salary" ? Number(value) : value,
     }));
   };
+
+  const setManager = (managerId: number | null) => setForm((current) => ({ ...current, managerId }));
 
   const handleUpdate = async () => {
     if (!editEmployee) {
@@ -552,6 +558,7 @@ export default function EmployeePage() {
               Days before this date are never marked absent. Leave empty for today.
             </small>
           </div>
+          <ManagerSelect id="add-manager" value={form.managerId} onChange={setManager} />
 
           <CFormCheck
             id="add-create-account"
@@ -679,7 +686,7 @@ export default function EmployeePage() {
               onChange={(event) => updateForm("salary", event.target.value)}
             />
           </div>
-          <div>
+          <div className="mb-3">
             <CFormLabel htmlFor="employee-joining">Joining date</CFormLabel>
             <CFormInput
               id="employee-joining"
@@ -691,6 +698,12 @@ export default function EmployeePage() {
               Days before this date are never marked absent. Leave empty for today.
             </small>
           </div>
+          <ManagerSelect
+            id="employee-manager"
+            value={form.managerId}
+            excludeId={editEmployee?.id}
+            onChange={setManager}
+          />
         </CModalBody>
         <CModalFooter>
           <CButton color="secondary" variant="outline" onClick={closeEditModal}>

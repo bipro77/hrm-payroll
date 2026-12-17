@@ -17,6 +17,8 @@ import com.hrm.payroll.repository.LeaveRepository;
 import com.hrm.payroll.repository.UserRepository;
 import com.hrm.payroll.service.impl.LeaveServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
+import com.hrm.payroll.enums.NotificationType;
+import com.hrm.payroll.service.NotificationService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
@@ -46,6 +48,7 @@ class LeaveServiceImplTest {
     @Mock private UserRepository userRepository;
     @Mock private EmployeeRepository employeeRepository;
     @Mock private AuditService auditService;
+    @Mock private NotificationService notifications;
 
     private LeaveServiceImpl service;
 
@@ -65,7 +68,7 @@ class LeaveServiceImplTest {
 
     private LeaveServiceImpl serviceWith(LeaveRules rules) {
         return new LeaveServiceImpl(leaveRepository, userRepository, employeeRepository,
-                auditService, new LeaveDayCalculator(rules));
+                auditService, new LeaveDayCalculator(rules), notifications);
     }
 
     // ---------- yearly balance ----------
@@ -410,5 +413,61 @@ class LeaveServiceImplTest {
         LeaveResponse response = service.approveLeave(5L, "admin", new LeaveReviewRequest());
 
         assertThat(response.getStatus()).isEqualTo(LeaveStatus.APPROVED);
+    }
+
+    // ---------- notifications ----------
+
+    @Test
+    void applyingTellsEveryReviewerExceptTheApplicant() {
+        stubApply(List.of());
+        User hr = User.builder().id(2L).username("hr").role(Role.HR_MANAGER).active(true).build();
+        User admin = User.builder().id(3L).username("admin").role(Role.ADMIN).active(true).build();
+        when(userRepository.findByRoleInAndActiveTrue(any())).thenReturn(List.of(hr, admin, employeeUser));
+
+        service.applyLeave("emp", request(LeaveType.ANNUAL, "2027-01-10", "2027-01-12"));
+
+        verify(notifications).notify(eq(List.of(2L, 3L)), eq(NotificationType.LEAVE_REQUESTED),
+                any(), org.mockito.ArgumentMatchers.contains("Emp One"), eq("/leaves"));
+    }
+
+    @Test
+    void approvingTellsTheApplicant() {
+        Leave leave = pendingLeaveOf(employee);
+        when(leaveRepository.findById(5L)).thenReturn(Optional.of(leave));
+        when(userRepository.findByUsername("hr")).thenReturn(Optional.of(hrLinkedTo(null)));
+        when(userRepository.findByEmployee_Id(10L)).thenReturn(Optional.of(employeeUser));
+        when(leaveRepository.save(any(Leave.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.approveLeave(5L, "hr", new LeaveReviewRequest());
+
+        verify(notifications).notify(eq(List.of(1L)), eq(NotificationType.LEAVE_APPROVED),
+                any(), org.mockito.ArgumentMatchers.contains("was approved"), eq("/my-leaves"));
+    }
+
+    @Test
+    void rejectingTellsTheApplicant() {
+        Leave leave = pendingLeaveOf(employee);
+        when(leaveRepository.findById(5L)).thenReturn(Optional.of(leave));
+        when(userRepository.findByUsername("hr")).thenReturn(Optional.of(hrLinkedTo(null)));
+        when(userRepository.findByEmployee_Id(10L)).thenReturn(Optional.of(employeeUser));
+        when(leaveRepository.save(any(Leave.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.rejectLeave(5L, "hr", new LeaveReviewRequest());
+
+        verify(notifications).notify(eq(List.of(1L)), eq(NotificationType.LEAVE_REJECTED),
+                any(), org.mockito.ArgumentMatchers.contains("was not approved"), eq("/my-leaves"));
+    }
+
+    @Test
+    void anEmployeeWithoutAnAccountHasNoOneToTell() {
+        Leave leave = pendingLeaveOf(employee);
+        when(leaveRepository.findById(5L)).thenReturn(Optional.of(leave));
+        when(userRepository.findByUsername("hr")).thenReturn(Optional.of(hrLinkedTo(null)));
+        when(userRepository.findByEmployee_Id(10L)).thenReturn(Optional.empty());
+        when(leaveRepository.save(any(Leave.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.approveLeave(5L, "hr", new LeaveReviewRequest());
+
+        verify(notifications, never()).notify(any(), any(), any(), any(), any());
     }
 }

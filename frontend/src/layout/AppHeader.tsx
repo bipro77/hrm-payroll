@@ -15,6 +15,7 @@ import CIcon from "@coreui/icons-react";
 import ThemeToggle from "../components/ThemeToggle";
 import HeaderSearch from "./HeaderSearch";
 import HeaderAvatar from "./HeaderAvatar";
+import NotificationBell from "../notifications/NotificationBell";
 import { logout } from "../auth/authService";
 import { getAuthSession } from "../auth/authStorage";
 import { ROLE_LABELS } from "../auth/types";
@@ -54,6 +55,7 @@ const AppHeader = ({ onSidebarToggle }: AppHeaderProps) => {
         <HeaderSearch />
 
         <CHeaderNav className="ms-auto align-items-center gap-2">
+          <NotificationBell />
           <ThemeToggle />
           <CDropdown variant="nav-item" alignment="end">
             <CDropdownToggle

@@ -9,6 +9,7 @@ import com.hrm.payroll.exception.ResourceNotFoundException;
 import com.hrm.payroll.repository.EmployeeRepository;
 import com.hrm.payroll.service.AuditService;
 import com.hrm.payroll.service.EmployeeService;
+import com.hrm.payroll.service.ReportingLine;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -28,6 +29,7 @@ public class EmployeeServiceImpl implements EmployeeService {
     private final EmployeeRepository employeeRepository;
     private final UserRepository userRepository;
     private final AuditService auditService;
+    private final ReportingLine reportingLine;
 
     // ==============================
     // ✅ CREATE
@@ -44,6 +46,7 @@ public class EmployeeServiceImpl implements EmployeeService {
                 .designation(dto.getDesignation())
                 .salary(dto.getSalary())
                 .joiningDate(dto.getJoiningDate() != null ? dto.getJoiningDate() : LocalDate.now())
+                .manager(dto.getManagerId() != null ? reportingLine.resolveManager(null, dto.getManagerId()) : null)
                 .build();
 
         Employee saved = employeeRepository.save(employee);
@@ -138,6 +141,7 @@ public class EmployeeServiceImpl implements EmployeeService {
                 .designation(employee.getDesignation())
                 .salary(employee.getSalary())
                 .joiningDate(employee.getJoiningDate())
+                .managerId(employee.getManager() != null ? employee.getManager().getId() : null)
                 .build();
     }
 
@@ -150,5 +154,8 @@ public class EmployeeServiceImpl implements EmployeeService {
         if (dto.getJoiningDate() != null) {
             employee.setJoiningDate(dto.getJoiningDate());
         }
+        // An edit sends the whole record, so leaving the manager out means "nobody".
+        employee.setManager(dto.getManagerId() != null
+                ? reportingLine.resolveManager(employee.getId(), dto.getManagerId()) : null);
     }
 }

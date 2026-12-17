@@ -96,6 +96,63 @@ class DemoModeIntegrationTest extends FullStackTestBase {
         assertThat(call(HttpMethod.GET, "/api/employees", hr).getStatusCode()).isEqualTo(HttpStatus.OK);
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void theDemoHasAnOrgChartWithOneTopPerson() {
+        String hr = token(DemoDataSeeder.HR_USERNAME, PASSWORD);
+
+        ResponseEntity<java.util.List> chart = rest.exchange("/api/org-chart", HttpMethod.GET,
+                new HttpEntity<>(bearer(hr)), java.util.List.class);
+
+        java.util.List<Map<String, Object>> nodes = chart.getBody();
+        assertThat(nodes).hasSize(5);
+        assertThat(nodes.stream().filter(n -> n.get("managerId") == null)).hasSize(1);
+    }
+
+    @Test
+    void aDemoSetUpBeforeTheOrgChartExistedGetsOneAtTheNextTopUp() {
+        java.util.List<Employee> staff = employeeRepository.findAll();
+        staff.forEach(e -> e.setManager(null));
+        employeeRepository.saveAll(staff);
+
+        seeder.refresh();
+
+        assertThat(employeeRepository.findOrgNodes().stream().filter(n -> n.managerId() == null)).hasSize(1);
+    }
+
+    @Test
+    void anArrangementSomeoneChoseIsNotOverwritten() {
+        Employee arif = employeeRepository.findByEmail("arif@demo.example.test").orElseThrow();
+        Employee farzana = employeeRepository.findByEmail("farzana@demo.example.test").orElseThrow();
+        farzana.setManager(arif);
+        employeeRepository.save(farzana);
+
+        seeder.refresh();
+
+        assertThat(employeeRepository.findById(farzana.getId()).orElseThrow().getManager().getId())
+                .isEqualTo(arif.getId());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aDemoUserSeesNotificationsAndMayTickThemOff() {
+        String hr = token(DemoDataSeeder.HR_USERNAME, PASSWORD);
+
+        Map<String, Object> before = rest.exchange("/api/notifications", HttpMethod.GET,
+                new HttpEntity<>(bearer(hr)), Map.class).getBody();
+        assertThat(((Number) before.get("unread")).intValue()).isGreaterThanOrEqualTo(2);
+
+        // Ticking off one's own notifications changes nothing others see, so a demo user may do it.
+        assertThat(call(HttpMethod.POST, "/api/notifications/read", hr).getStatusCode())
+                .isEqualTo(HttpStatus.NO_CONTENT);
+    }
+
+    private HttpHeaders bearer(String token) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        return headers;
+    }
+
     @ParameterizedTest
     @CsvSource({
             "demo.hr,       POST,   /api/employees/onboard",

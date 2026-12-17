@@ -11,6 +11,8 @@ vi.mock("../auth/authService", () => ({ logout: vi.fn() }));
 vi.mock("./HeaderSearch", () => ({ default: () => null }));
 // The picture loads from the server; its parts are tested on their own.
 vi.mock("./HeaderAvatar", () => ({ default: () => null }));
+// The bell loads from the server and has its own tests.
+vi.mock("../notifications/NotificationBell", () => ({ default: () => null }));
 
 function renderAs(role: Role) {
   storage.getAuthSession.mockReturnValue({ username: "someone", role, expiresAt: 0 });

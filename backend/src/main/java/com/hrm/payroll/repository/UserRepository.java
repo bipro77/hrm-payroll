@@ -73,6 +73,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     Optional<User> findByEmployee_Id(Long employeeId);
 
+    /** Active accounts holding any of the given roles, for example everyone who can review leave. */
+    java.util.List<User> findByRoleInAndActiveTrue(java.util.Collection<com.hrm.payroll.entity.Role> roles);
+
     boolean existsByEmployee_Id(Long employeeId);
 
     java.util.List<User> findByEmployee_IdIn(java.util.Collection<Long> employeeIds);

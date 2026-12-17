@@ -39,6 +39,9 @@ public class OnboardEmployeeRequest {
     /** First day of employment. Defaults to today. */
     private LocalDate joiningDate;
 
+    /** Id of the employee the new person reports to. Optional. */
+    private Long managerId;
+
     /** When true, a login account is created with the temporary password below. */
     private boolean createAccount;
 

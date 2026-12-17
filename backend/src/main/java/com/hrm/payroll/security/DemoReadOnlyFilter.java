@@ -29,10 +29,13 @@ public class DemoReadOnlyFilter extends OncePerRequestFilter {
 
     private static final Set<String> SAFE_METHODS = Set.of("GET", "HEAD", "OPTIONS");
 
-    /** Session handling, reading a sentence into a form, and asking a question: these change nothing. */
+    /**
+     * Session handling, reading a sentence into a form, asking a question, and ticking off one's own
+     * notifications as read: none of these changes anything other people see.
+     */
     private static final Set<String> NON_CHANGING_PATHS =
             Set.of("/api/auth/login", "/api/auth/refresh", "/api/auth/logout", "/api/leaves/draft",
-                    "/api/chat");
+                    "/api/chat", "/api/notifications/read");
 
     private final DemoAccounts demoAccounts;
 

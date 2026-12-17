@@ -136,7 +136,8 @@ export default function MessagingProvider({ children }: { children: ReactNode })
       // "ready" follows every reconnect, when events may have been missed.
       if (event.name === "ready") refresh();
       else if (event.name === "call") refreshCalls().catch(() => {});
-      else if (event.name !== "typing") reload().catch(() => {});
+      // Typing and notifications say nothing about the conversation list.
+      else if (event.name !== "typing" && event.name !== "notification") reload().catch(() => {});
       listeners.current.forEach((listener) => listener(event));
     });
   }, [reload, refreshCalls]);

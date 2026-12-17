@@ -45,6 +45,9 @@ public class EmployeeDto {
     /** First day of employment. Optional on create (defaults to today). */
     private LocalDate joiningDate;
 
+    /** Id of the employee this one reports to. Leave out for nobody. */
+    private Long managerId;
+
     /** Response only: whether a login account is linked to this employee. */
     private Boolean hasAccount;
 

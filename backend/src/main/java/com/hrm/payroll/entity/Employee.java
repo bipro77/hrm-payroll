@@ -84,6 +84,12 @@ public class Employee {
     @OneToOne(mappedBy = "employee", fetch = FetchType.LAZY)
     private User user;
 
+    /** Who this employee reports to. Empty for the person at the top. */
+    @JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "manager_id")
+    private Employee manager;
+
     /**
      * First day of employment. Days before it are never marked absent.
      * Defaults to the day the record is created when HR does not give one.
