@@ -1,6 +1,6 @@
 package com.hrm.payroll.service.impl;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.hrm.payroll.config.LeaveRules;
 import com.hrm.payroll.dto.LeaveDraftResponse;
 import com.hrm.payroll.enums.LeaveType;

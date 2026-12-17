@@ -1,6 +1,6 @@
 package com.hrm.payroll.service.impl;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.hrm.payroll.dto.ChatResponse;
 import com.hrm.payroll.dto.EmployeeDto;
 import com.hrm.payroll.dto.LeaveBalance;

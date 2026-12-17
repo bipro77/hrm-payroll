@@ -1,8 +1,8 @@
 package com.hrm.payroll.service.impl;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.hrm.payroll.dto.ChatAvailability;
 import com.hrm.payroll.dto.ChatResponse;
 import com.hrm.payroll.dto.EmployeeDto;
@@ -128,16 +128,16 @@ public class ChatServiceImpl implements ChatService {
             if (json.isArray() && json.size() == 1) {
                 json = json.get(0);
             }
-            String name = json.path("intent").asText();
+            String name = json.path("intent").asString();
             Integer month = number(json.path("month"), 1, 12);
             Integer year = number(json.path("year"), 2000, 2100);
-            String searched = json.path("name").isTextual() ? json.path("name").asText().strip() : "";
+            String searched = json.path("name").isString() ? json.path("name").asString().strip() : "";
             return Arrays.stream(ChatIntent.values())
                     .filter(intent -> intent.name().equals(name))
                     .findFirst()
                     .map(intent -> new Query(intent, month, year,
                             searched.substring(0, Math.min(searched.length(), MAX_NAME))));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return Optional.empty();
         }
     }
