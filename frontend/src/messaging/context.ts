@@ -8,6 +8,8 @@ export type SecureStatus = "loading" | "setup" | "locked" | "ready" | "error";
 export interface MessagingApi {
   status: SecureStatus;
   me: Me | null;
+  /** Why the keys could not be opened or created by themselves at sign-in, if they could not. */
+  autoError: string | null;
   conversations: Conversation[];
   unread: number;
   /** Puts a freshly fetched conversation in the list. */
@@ -27,6 +29,7 @@ const unavailable = () => Promise.reject(new Error("Messaging is not available h
 export const MessagingContext = createContext<MessagingApi>({
   status: "loading",
   me: null,
+  autoError: null,
   conversations: [],
   unread: 0,
   update: () => {},
