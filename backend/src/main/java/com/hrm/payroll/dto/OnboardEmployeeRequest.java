@@ -39,9 +39,17 @@ public class OnboardEmployeeRequest {
     /** First day of employment. Defaults to today. */
     private LocalDate joiningDate;
 
-    /** When true, a login account is created and an invitation email is sent. */
+    /** When true, a login account is created with the temporary password below. */
     private boolean createAccount;
 
     /** Role of the new account. Defaults to EMPLOYEE. Ignored when createAccount is false. */
     private Role role;
+
+    /**
+     * The password HR chooses for a new account. Required when createAccount is true. The employee
+     * must replace it at the first sign-in. It is never stored in clear text or written to a log.
+     */
+    @Size(min = 8, max = 72, message = PasswordRules.LENGTH_MESSAGE)
+    @Pattern(regexp = PasswordRules.COMPLEXITY_REGEX, message = PasswordRules.COMPLEXITY_MESSAGE)
+    private String temporaryPassword;
 }

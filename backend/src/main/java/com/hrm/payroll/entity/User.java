@@ -62,6 +62,14 @@ public class User {
     @Column(name = "password_set", nullable = false)
     private boolean passwordSet = true;
 
+    /**
+     * True while the password is one HR chose for the employee. Everything except changing the
+     * password and signing out is refused until the owner has replaced it.
+     */
+    @Builder.Default
+    @Column(name = "must_change_password", nullable = false)
+    private boolean mustChangePassword = false;
+
     @Column(nullable = false, unique = true, length = 120)
     private String email;
 

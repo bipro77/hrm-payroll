@@ -9,6 +9,7 @@ const loginResponse: AuthResponse = {
   expiresIn: 900,
   username: "hr.manager",
   role: "HR_MANAGER",
+  mustChangePassword: false,
 };
 
 // authStorage keeps its token in module state, so each test loads a fresh copy.
@@ -43,7 +44,7 @@ describe("authStorage", () => {
     storage.saveAuthSession(loginResponse);
 
     const stored = JSON.parse(localStorage.getItem(SESSION_KEY) as string);
-    expect(Object.keys(stored).sort()).toEqual(["expiresAt", "role", "username"]);
+    expect(Object.keys(stored).sort()).toEqual(["expiresAt", "mustChangePassword", "role", "username"]);
     expect(stored.username).toBe("hr.manager");
     expect(stored.role).toBe("HR_MANAGER");
   });

@@ -27,6 +27,7 @@ export function saveAuthSession(response: AuthResponse): void {
   const session: AuthSession = {
     username: response.username,
     role: response.role,
+    mustChangePassword: response.mustChangePassword === true,
     expiresAt: Date.now() + response.expiresIn * 1000,
   };
   sessionCache = session;

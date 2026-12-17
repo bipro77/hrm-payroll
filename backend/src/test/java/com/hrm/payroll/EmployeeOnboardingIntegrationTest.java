@@ -53,47 +53,69 @@ class EmployeeOnboardingIntegrationTest extends FullStackTestBase {
         return headers;
     }
 
+    private static final String TEMP_PASSWORD = "Temp#Pass1";
+
     @Test
-    void anEmployeeCreatedByHrChoosesAPasswordThroughTheInvitationAndThenUsesTheirAccount() {
+    void anEmployeeCreatedByHrMustReplaceTheTemporaryPasswordBeforeUsingTheirAccount() {
         String adminToken = (String) login(ADMIN, ADMIN_PASSWORD).getBody().get("token");
 
-        // 1. HR adds the employee together with a login account.
+        // 1. HR adds the employee with a login account and a temporary password. No email is involved.
         ResponseEntity<Map> created = rest.exchange("/api/employees/onboard", HttpMethod.POST,
                 new HttpEntity<>(Map.of(
                         "name", "Journey Test", "email", "Journey.Test@example.test",
                         "department", "QA", "designation", "Tester", "salary", 40000,
-                        "createAccount", true), bearer(adminToken)), Map.class);
+                        "createAccount", true, "temporaryPassword", TEMP_PASSWORD), bearer(adminToken)), Map.class);
         assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(created.getBody().get("username")).isEqualTo("journey.test@example.test");
-        assertThat(created.getBody().get("invitationSent")).isEqualTo(true);
+        assertThat(created.getBody().get("invitationSent")).isEqualTo(false);
+        var journeyUser = userRepository.findByUsername("journey.test@example.test").orElseThrow();
+        assertThat(tokenRepository.findAll()).as("no invitation link is issued")
+                .noneMatch(t -> t.getUser().getId().equals(journeyUser.getId()));
 
-        // 2. Nobody can log in before a password is chosen, whatever they guess.
+        // 2. A wrong password still fails; the temporary one signs in and says it must be replaced.
         assertThat(login("journey.test@example.test", NEW_PASSWORD).getStatusCode())
                 .isEqualTo(HttpStatus.UNAUTHORIZED);
+        ResponseEntity<Map> first = login("journey.test@example.test", TEMP_PASSWORD);
+        assertThat(first.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(first.getBody().get("mustChangePassword")).isEqualTo(true);
+        String firstToken = (String) first.getBody().get("token");
 
-        // 3. The employee follows the link from the email.
-        var user = userRepository.findByUsername("journey.test@example.test").orElseThrow();
-        assertThat(user.isPasswordSet()).isFalse();
-        String token = tokenRepository.findAll().stream()
-                .filter(t -> t.getUser().getId().equals(user.getId()))
-                .findFirst().orElseThrow().getToken();
-        ResponseEntity<Map> reset = rest.postForEntity("/api/auth/reset-password",
-                Map.of("token", token, "newPassword", NEW_PASSWORD), Map.class);
-        assertThat(reset.getStatusCode()).isEqualTo(HttpStatus.OK);
+        // 3. Until then the server refuses everything else, even with a valid token.
+        ResponseEntity<Map> blocked = rest.exchange("/api/leaves/my", HttpMethod.GET,
+                new HttpEntity<>(bearer(firstToken)), Map.class);
+        assertThat(blocked.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(blocked.getBody().get("error")).isEqualTo("PASSWORD_CHANGE_REQUIRED");
 
-        // 4. They can now log in and the account is linked to their employee record.
+        // 4. Replacing the password lifts the restriction.
+        ResponseEntity<Map> changed = rest.exchange("/api/auth/change-password", HttpMethod.POST,
+                new HttpEntity<>(Map.of("currentPassword", TEMP_PASSWORD, "newPassword", NEW_PASSWORD,
+                        "confirmPassword", NEW_PASSWORD), bearer(firstToken)), Map.class);
+        assertThat(changed.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(login("journey.test@example.test", TEMP_PASSWORD).getStatusCode())
+                .isEqualTo(HttpStatus.UNAUTHORIZED);
+
         ResponseEntity<Map> session = login("journey.test@example.test", NEW_PASSWORD);
         assertThat(session.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(session.getBody().get("mustChangePassword")).isEqualTo(false);
         ResponseEntity<Map> myLeaves = rest.exchange("/api/leaves/my", HttpMethod.GET,
                 new HttpEntity<>(bearer((String) session.getBody().get("token"))), Map.class);
         assertThat(myLeaves.getStatusCode()).as("not 'not linked to an employee profile'")
                 .isEqualTo(HttpStatus.OK);
+    }
 
-        // 5. The invitation can no longer be resent.
-        ResponseEntity<Map> resend = rest.exchange(
-                "/api/employees/" + ((Map) created.getBody().get("employee")).get("id") + "/invitation",
-                HttpMethod.POST, new HttpEntity<>(bearer(adminToken)), Map.class);
-        assertThat(resend.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    @Test
+    void anAccountCannotBeCreatedWithoutAPasswordOrWithAWeakOne() {
+        String adminToken = (String) login(ADMIN, ADMIN_PASSWORD).getBody().get("token");
+
+        ResponseEntity<Map> missing = rest.exchange("/api/employees/onboard", HttpMethod.POST,
+                new HttpEntity<>(Map.of("name", "No Password", "email", "no.password@example.test",
+                        "createAccount", true), bearer(adminToken)), Map.class);
+        assertThat(missing.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+
+        ResponseEntity<Map> weak = rest.exchange("/api/employees/onboard", HttpMethod.POST,
+                new HttpEntity<>(Map.of("name", "Weak Password", "email", "weak.password@example.test",
+                        "createAccount", true, "temporaryPassword", "password"), bearer(adminToken)), Map.class);
+        assertThat(weak.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
 
     @Test
@@ -108,23 +130,22 @@ class EmployeeOnboardingIntegrationTest extends FullStackTestBase {
         Object id = created.getBody().get("id");
 
         ResponseEntity<Map> account = rest.exchange("/api/employees/" + id + "/account", HttpMethod.POST,
-                new HttpEntity<>(bearer(adminToken)), Map.class);
+                new HttpEntity<>(Map.of("temporaryPassword", TEMP_PASSWORD), bearer(adminToken)), Map.class);
         assertThat(account.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(account.getBody().get("username")).isEqualTo("late.account@example.test");
 
         // A second attempt is refused.
         ResponseEntity<Map> again = rest.exchange("/api/employees/" + id + "/account", HttpMethod.POST,
-                new HttpEntity<>(bearer(adminToken)), Map.class);
+                new HttpEntity<>(Map.of("temporaryPassword", TEMP_PASSWORD), bearer(adminToken)), Map.class);
         assertThat(again.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
 
-        // The employee can choose a password and use the self-service endpoints.
-        var user = userRepository.findByUsername("late.account@example.test").orElseThrow();
-        String token = tokenRepository.findAll().stream()
-                .filter(t -> t.getUser().getId().equals(user.getId()))
-                .findFirst().orElseThrow().getToken();
-        assertThat(rest.postForEntity("/api/auth/reset-password",
-                Map.of("token", token, "newPassword", NEW_PASSWORD), Map.class).getStatusCode())
-                .isEqualTo(HttpStatus.OK);
+        // The employee signs in with the temporary password, replaces it, and then uses the app.
+        ResponseEntity<Map> first = login("late.account@example.test", TEMP_PASSWORD);
+        assertThat(first.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(rest.exchange("/api/auth/change-password", HttpMethod.POST,
+                new HttpEntity<>(Map.of("currentPassword", TEMP_PASSWORD, "newPassword", NEW_PASSWORD,
+                        "confirmPassword", NEW_PASSWORD), bearer((String) first.getBody().get("token"))), Map.class)
+                .getStatusCode()).isEqualTo(HttpStatus.OK);
         ResponseEntity<Map> session = login("late.account@example.test", NEW_PASSWORD);
         assertThat(session.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(rest.exchange("/api/leaves/my", HttpMethod.GET,
@@ -139,7 +160,7 @@ class EmployeeOnboardingIntegrationTest extends FullStackTestBase {
         ResponseEntity<Map> response = rest.exchange("/api/employees/onboard", HttpMethod.POST,
                 new HttpEntity<>(Map.of(
                         "name", "Too High", "email", "too.high@example.test",
-                        "createAccount", true, "role", "ADMIN"), bearer(adminToken)), Map.class);
+                        "createAccount", true, "role", "ADMIN", "temporaryPassword", TEMP_PASSWORD), bearer(adminToken)), Map.class);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(userRepository.existsByEmail("too.high@example.test")).isFalse();

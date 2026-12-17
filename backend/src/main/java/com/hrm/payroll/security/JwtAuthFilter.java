@@ -30,6 +30,9 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     private static final String AUTH_HEADER   = "Authorization";
     private static final String BEARER_PREFIX = "Bearer ";
 
+    /** Request attribute read by {@link PasswordChangeRequiredFilter}. */
+    static final String PASSWORD_CHANGE_REQUIRED = "passwordChangeRequired";
+
     private final JwtService jwtService;
     private final TokenBlacklistService tokenBlacklist;
     private final UserRepository userRepository;
@@ -73,6 +76,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                     SecurityContextHolder.getContext().setAuthentication(
                             buildAuthentication(request, username, user.getRole().name())
                     );
+                    request.setAttribute(PASSWORD_CHANGE_REQUIRED, user.isMustChangePassword());
                 }
             }
 

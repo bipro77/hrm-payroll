@@ -15,12 +15,14 @@ import {
   CSpinner,
 } from "@coreui/react";
 import { changePassword, logout } from "../../auth/authService";
+import { getAuthSession } from "../../auth/authStorage";
 
 // Must match the backend @Pattern in ChangePasswordRequest
 const passwordPattern = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).+$/;
 
 export default function ChangePasswordPage() {
   const navigate = useNavigate();
+  const mustChange = getAuthSession()?.mustChangePassword === true;
 
   const [currentPassword, setCurrentPassword]   = useState("");
   const [newPassword, setNewPassword]           = useState("");
@@ -94,6 +96,13 @@ export default function ChangePasswordPage() {
                   All active sessions will be signed out after the change.
                 </p>
               </div>
+
+              {mustChange && (
+                <CAlert color="warning" className="py-2" role="status">
+                  Your account has a temporary password. Choose your own to continue. Your current
+                  password is the temporary one you were given.
+                </CAlert>
+              )}
 
               {error && (
                 <CAlert color="danger" className="py-2" role="alert">

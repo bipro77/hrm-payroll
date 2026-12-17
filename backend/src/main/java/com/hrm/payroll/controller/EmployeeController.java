@@ -71,7 +71,8 @@ public class EmployeeController {
 
     /**
      * Creates an employee and, optionally, their login account in one step.
-     * The username is the employee's email; an invitation email lets them choose a password.
+     * The username is the employee's email. HR sets a temporary password that the employee must
+     * replace at the first sign-in; no email is sent.
      *
      * Access: HR_MANAGER and above (a role above the caller's own cannot be assigned).
      */
@@ -84,15 +85,15 @@ public class EmployeeController {
 
     /**
      * Creates a login account for an existing employee who has none (for example one added before
-     * onboarding existed). The username is the employee's email and an invitation is emailed.
+     * onboarding existed). The username is the employee's email; HR sets a temporary password.
      */
     @PostMapping("/{id}/account")
     public ResponseEntity<OnboardEmployeeResponse> createAccount(
             @PathVariable Long id,
-            @RequestBody(required = false) CreateAccountRequest request) {
+            @Valid @RequestBody CreateAccountRequest request) {
 
-        Role role = request != null ? request.getRole() : null;
-        return ResponseEntity.status(HttpStatus.CREATED).body(onboardingService.createAccount(id, role));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(onboardingService.createAccount(id, request.getRole(), request.getTemporaryPassword()));
     }
 
     /** Sends a new invitation link to an employee who has not chosen a password yet. */

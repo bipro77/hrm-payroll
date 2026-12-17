@@ -36,12 +36,13 @@ import java.util.UUID;
 /**
  * Creates employees together with their login accounts.
  *
- * The username of an account is the employee's email address. HR never sees or sets a password:
- * the account starts with a random hash nobody knows, and the employee chooses a password
- * through the emailed link (the same token table and endpoint as "forgot password").
+ * The username of an account is the employee's email address. HR chooses a temporary password
+ * and tells the employee outside the system; the account is marked so the employee must replace it
+ * at the first sign-in. No email is sent, which keeps onboarding working without SMTP.
  *
- * A failed email does not undo the employee or the account. SMTP is an outside service, and
- * HR can send the invitation again.
+ * The emailed invitation (a link to choose a password, the same token table and endpoint as
+ * "forgot password") is switched off for now but kept: {@link #resendInvitation} still serves
+ * accounts created that way, and {@link #issueAndSend} is ready to be used again.
  */
 @Slf4j
 @Service
@@ -72,6 +73,7 @@ public class EmployeeOnboardingServiceImpl implements EmployeeOnboardingService 
             throw new DuplicateResourceException("An employee with this email already exists");
         }
         if (request.isCreateAccount()) {
+            requirePassword(request.getTemporaryPassword());
             if (userRepository.existsByEmail(email) || userRepository.existsByUsername(email)) {
                 throw new DuplicateResourceException("A login account with this email already exists");
             }
@@ -89,19 +91,19 @@ public class EmployeeOnboardingServiceImpl implements EmployeeOnboardingService 
         auditService.record(AuditAction.EMPLOYEE_CREATED, "EMPLOYEE", String.valueOf(employee.getId()),
                 "account=" + request.isCreateAccount());
 
-        EmployeeDto dto = toDto(employee, request.isCreateAccount(), request.isCreateAccount());
+        EmployeeDto dto = toDto(employee, request.isCreateAccount());
         if (!request.isCreateAccount()) {
             return new OnboardEmployeeResponse(dto, false, false, null);
         }
 
-        User user = saveAccount(employee, email, role);
-        boolean sent = sendInvitation(user, employee.getName());
-        return new OnboardEmployeeResponse(dto, true, sent, user.getUsername());
+        User user = saveAccount(employee, email, role, request.getTemporaryPassword());
+        return new OnboardEmployeeResponse(dto, true, false, user.getUsername());
     }
 
     @Override
     @Transactional
-    public OnboardEmployeeResponse createAccount(Long employeeId, Role requestedRole) {
+    public OnboardEmployeeResponse createAccount(Long employeeId, Role requestedRole, String temporaryPassword) {
+        requirePassword(temporaryPassword);
         Employee employee = employeeRepository.findById(employeeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Employee", "id", employeeId));
         Role role = requestedRole != null ? requestedRole : Role.EMPLOYEE;
@@ -120,9 +122,8 @@ public class EmployeeOnboardingServiceImpl implements EmployeeOnboardingService 
         }
         assertCanCreateRole(role);
 
-        User user = saveAccount(employee, email, role);
-        boolean sent = sendInvitation(user, employee.getName());
-        return new OnboardEmployeeResponse(toDto(employee, true, true), true, sent, user.getUsername());
+        User user = saveAccount(employee, email, role, temporaryPassword);
+        return new OnboardEmployeeResponse(toDto(employee, true), true, false, user.getUsername());
     }
 
     @Override
@@ -144,32 +145,29 @@ public class EmployeeOnboardingServiceImpl implements EmployeeOnboardingService 
 
     // ── helpers ──────────────────────────────────────────────────────────────
 
-    /** The account has a random hash nobody knows, so it cannot be used before a password is chosen. */
-    private User saveAccount(Employee employee, String email, Role role) {
+    /** The caller's validation covers the rules; this catches the missing value. */
+    private static void requirePassword(String temporaryPassword) {
+        if (temporaryPassword == null || temporaryPassword.isBlank()) {
+            throw new BadRequestException("A temporary password is required to create a login account");
+        }
+    }
+
+    /** The account works at once, but its owner must replace the password before doing anything else. */
+    private User saveAccount(Employee employee, String email, Role role, String temporaryPassword) {
         User user = userRepository.save(User.builder()
                 .username(email)
                 .email(email)
-                .password(passwordEncoder.encode(UUID.randomUUID().toString()))
-                .passwordSet(false)
+                .password(passwordEncoder.encode(temporaryPassword))
+                .passwordSet(true)
+                .mustChangePassword(true)
                 .role(role)
                 .active(true)
                 .employee(employee)
                 .build());
         auditService.record(AuditAction.USER_REGISTERED, "USER", String.valueOf(user.getId()),
-                "user=" + user.getUsername() + " role=" + role + " employee=" + employee.getId());
+                "user=" + user.getUsername() + " role=" + role + " employee=" + employee.getId()
+                        + " temporaryPassword=true");
         return user;
-    }
-
-    /** Used by onboard: a mail failure is reported through the response, not thrown. */
-    private boolean sendInvitation(User user, String employeeName) {
-        try {
-            issueAndSend(user, employeeName);
-            return true;
-        } catch (RuntimeException mailFailure) {
-            log.warn("Invitation email for user {} could not be sent: {}",
-                    user.getUsername(), mailFailure.getMessage());
-            return false;
-        }
     }
 
     private void issueAndSend(User user, String employeeName) {
@@ -194,7 +192,7 @@ public class EmployeeOnboardingServiceImpl implements EmployeeOnboardingService 
         }
     }
 
-    private static EmployeeDto toDto(Employee e, boolean hasAccount, boolean invitationPending) {
+    private static EmployeeDto toDto(Employee e, boolean hasAccount) {
         return EmployeeDto.builder()
                 .id(e.getId())
                 .name(e.getName())
@@ -204,7 +202,7 @@ public class EmployeeOnboardingServiceImpl implements EmployeeOnboardingService 
                 .salary(e.getSalary())
                 .joiningDate(e.getJoiningDate())
                 .hasAccount(hasAccount)
-                .invitationPending(invitationPending)
+                .invitationPending(false)
                 .build();
     }
 }
