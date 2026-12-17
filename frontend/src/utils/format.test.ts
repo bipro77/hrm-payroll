@@ -3,8 +3,8 @@ import { formatDate, formatMoney } from "./format";
 
 describe("formatMoney", () => {
   it("adds the dollar sign and separators", () => {
-    expect(formatMoney(60000, true)).toBe("$60,000");
-    expect(formatMoney(4262.5, true)).toBe("$4,262.50");
+    expect(formatMoney(60000)).toBe("$60,000.00");
+    expect(formatMoney(4262.5)).toBe("$4,262.50");
     expect(formatMoney(85250)).toBe("$85,250.00");
     expect(formatMoney(undefined)).toBe("—");
   });

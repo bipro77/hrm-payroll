@@ -24,16 +24,12 @@ function renderAs(role: Role) {
 describe("AppHeader", () => {
   beforeEach(() => storage.getAuthSession.mockClear());
 
-  it("hides the Employees link from an employee", () => {
-    renderAs("EMPLOYEE");
+  it("names the signed-in user and their role, and leaves navigation to the sidebar", () => {
+    renderAs("HR_MANAGER");
 
+    expect(screen.getByText("someone")).toBeInTheDocument();
+    expect(screen.getByText("| HR Manager")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Dashboard" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Employees" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Dashboard" })).toBeInTheDocument();
-  });
-
-  it.each<Role>(["SUPER_ADMIN", "ADMIN", "HR_MANAGER"])("shows the Employees link to %s", (role) => {
-    renderAs(role);
-
-    expect(screen.getByRole("link", { name: "Employees" })).toBeInTheDocument();
   });
 });

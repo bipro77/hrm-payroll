@@ -9,8 +9,6 @@ import {
   CHeader,
   CHeaderNav,
   CHeaderToggler,
-  CNavItem,
-  CNavLink,
 } from "@coreui/react";
 import { cilAccountLogout, cilLockLocked, cilMenu, cilUser } from "@coreui/icons";
 import CIcon from "@coreui/icons-react";
@@ -19,14 +17,7 @@ import HeaderSearch from "./HeaderSearch";
 import HeaderAvatar from "./HeaderAvatar";
 import { logout } from "../auth/authService";
 import { getAuthSession } from "../auth/authStorage";
-import { MANAGER_ROLES, type Role } from "../auth/types";
-
-const roleLabels: Record<Role, string> = {
-  SUPER_ADMIN: "Super Admin",
-  ADMIN: "Admin",
-  HR_MANAGER: "HR Manager",
-  EMPLOYEE: "Employee",
-};
+import { ROLE_LABELS } from "../auth/types";
 
 interface AppHeaderProps {
   onSidebarToggle: () => void;
@@ -35,8 +26,7 @@ interface AppHeaderProps {
 const AppHeader = ({ onSidebarToggle }: AppHeaderProps) => {
   const navigate = useNavigate();
   const session = getAuthSession();
-  const roleLabel = session ? roleLabels[session.role] : "Unknown";
-  const isManager = session !== null && MANAGER_ROLES.includes(session.role);
+  const roleLabel = session ? ROLE_LABELS[session.role] : "Unknown";
 
   const handleLogout = async () => {
     try {
@@ -59,21 +49,8 @@ const AppHeader = ({ onSidebarToggle }: AppHeaderProps) => {
           <CIcon icon={cilMenu} size="lg" />
         </CHeaderToggler>
 
-        <CHeaderNav className="d-none d-md-flex">
-          <CNavItem>
-            <CNavLink to="/dashboard" as={NavLink}>
-              Dashboard
-            </CNavLink>
-          </CNavItem>
-          {isManager && (
-            <CNavItem>
-              <CNavLink to="/employees" as={NavLink}>
-                Employees
-              </CNavLink>
-            </CNavItem>
-          )}
-        </CHeaderNav>
-
+        {/* Keeps the phone search icon beside the other controls instead of mid-header. */}
+        <div className="d-lg-none flex-grow-1" />
         <HeaderSearch />
 
         <CHeaderNav className="ms-auto align-items-center gap-2">
