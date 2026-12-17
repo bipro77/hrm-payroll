@@ -1,5 +1,5 @@
 -- =============================================================================
--- V9: an account that HR created with a temporary password must have that password
+-- V10: an account that HR created with a temporary password must have that password
 -- replaced by its owner before anything else can be done with it.
 -- Existing accounts are unaffected.
 -- =============================================================================
