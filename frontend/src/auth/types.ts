@@ -3,6 +3,14 @@ export type Role = "SUPER_ADMIN" | "ADMIN" | "HR_MANAGER" | "EMPLOYEE";
 /** Roles that can manage employees, attendance, payroll and leaves. */
 export const MANAGER_ROLES: Role[] = ["SUPER_ADMIN", "ADMIN", "HR_MANAGER"];
 
+/** How a role is written on screen. */
+export const ROLE_LABELS: Record<Role, string> = {
+  SUPER_ADMIN: "Super Admin",
+  ADMIN: "Admin",
+  HR_MANAGER: "HR Manager",
+  EMPLOYEE: "Employee",
+};
+
 export interface LoginRequest {
   username: string;
   password: string;

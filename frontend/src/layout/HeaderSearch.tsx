@@ -83,7 +83,7 @@ export default function HeaderSearch() {
 
   return (
     <>
-      <Link to="/ask" className="d-lg-none ms-auto text-body-secondary p-2" aria-label="Ask PayCore">
+      <Link to="/ask" className="d-lg-none text-body-secondary p-2" aria-label="Ask PayCore">
         <CIcon icon={cilSearch} />
       </Link>
 
@@ -119,8 +119,9 @@ export default function HeaderSearch() {
           >
             {!exchange && (
               <div className="d-flex flex-column align-items-start gap-2">
+                <div className="small text-muted">Try asking</div>
                 {examples.map((example) => (
-                  <CButton key={example} color="secondary" variant="outline" size="sm"
+                  <CButton key={example} color="primary" variant="outline" size="sm"
                     onClick={() => ask(example)}>
                     {example}
                   </CButton>
