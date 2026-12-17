@@ -4,6 +4,7 @@ import com.hrm.payroll.entity.Role;
 import com.hrm.payroll.security.DemoReadOnlyFilter;
 import com.hrm.payroll.security.JwtAuthFilter;
 import com.hrm.payroll.service.impl.CustomUserDetailsService;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -55,6 +56,10 @@ public class SecurityConfig {
                         .authenticationEntryPoint(authenticationEntryPoint())
                         .accessDeniedHandler(accessDeniedHandler()))
                 .authorizeHttpRequests(auth -> auth
+
+                        // An event stream finishes on a second, internal dispatch of a request
+                        // that was already authorised when it opened.
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
 
                         // ── Public auth endpoints ────────────────────────────────────
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
