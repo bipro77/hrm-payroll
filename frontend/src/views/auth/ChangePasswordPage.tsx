@@ -66,7 +66,16 @@ export default function ChangePasswordPage() {
 
     try {
       setLoading(true);
-      await changePassword(currentPassword, newPassword, confirmPassword);
+      // Messages are locked with the password, so lock them with the new one before it changes
+      // (afterwards every session is signed out). Undone if the change is refused.
+      const { carryKeysToNewPassword } = await import("../../messaging/session");
+      const undoKeys = await carryKeysToNewPassword(currentPassword, newPassword);
+      try {
+        await changePassword(currentPassword, newPassword, confirmPassword);
+      } catch (failure) {
+        await undoKeys?.().catch(() => {});
+        throw failure;
+      }
       setSuccess("Password changed. You will be logged out in a moment…");
 
       // Give the user a second to read the message, then log out

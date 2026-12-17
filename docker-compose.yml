@@ -68,12 +68,51 @@ services:
 
       SERVER_COOKIE_SECURE: ${SERVER_COOKIE_SECURE:-true}
 
+      # Audio/video calls, off unless a key and secret are set in .env (see README).
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
+      LIVEKIT_PUBLIC_URL: ${LIVEKIT_PUBLIC_URL:-}
+      # Notifications while the app is closed, off unless both keys are set.
+      PUSH_PUBLIC_KEY: ${PUSH_PUBLIC_KEY:-}
+      PUSH_PRIVATE_KEY: ${PUSH_PRIVATE_KEY:-}
+      PUSH_SUBJECT: ${PUSH_SUBJECT:-}
+
       SUPER_ADMIN_USERNAME: ${SUPER_ADMIN_USERNAME}
       SUPER_ADMIN_EMAIL: ${SUPER_ADMIN_EMAIL}
       SUPER_ADMIN_PASSWORD: ${SUPER_ADMIN_PASSWORD}
       ADMIN_USERNAME: ${ADMIN_USERNAME}
       ADMIN_EMAIL: ${ADMIN_EMAIL}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+
+  # Media server for calls. Starts only with COMPOSE_PROFILES=calls in .env.
+  livekit:
+    image: livekit/livekit-server:v1.9
+    container_name: hrm-livekit
+    profiles: ["calls"]
+    restart: always
+    environment:
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:-}: ${LIVEKIT_API_SECRET:-}"
+      LIVEKIT_CONFIG: |
+        port: 7880
+        rtc:
+          tcp_port: 7881
+          udp_port: 7882
+          use_external_ip: ${LIVEKIT_USE_EXTERNAL_IP:-true}
+          # Only for running on your own computer: set LIVEKIT_NODE_IP=127.0.0.1 (and
+          # LIVEKIT_USE_EXTERNAL_IP=false) so the browser can reach the media port.
+          node_ip: ${LIVEKIT_NODE_IP:-}
+        turn:
+          enabled: true
+          udp_port: 3478
+        room:
+          auto_create: false
+    # Media does not pass through nginx: open these in the server's firewall too.
+    ports:
+      - "7881:7881/tcp"
+      - "7882:7882/udp"
+      - "3478:3478/udp"
+    networks:
+      - frontend-net
 
   frontend:
     build:

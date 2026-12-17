@@ -19,6 +19,8 @@ import AboutPage        from "../views/about/AboutPage";
 import ChatSearchPage   from "../views/chat/ChatSearchPage";
 import ProfilePage      from "../views/profile/ProfilePage";
 import LandingPage      from "../views/landing/LandingPage";
+import MessagesPage     from "../views/messages/MessagesPage";
+import CallHistoryPage  from "../views/calls/CallHistoryPage";
 
 // Layout & guards
 import DefaultLayout  from "../layout/DefaultLayout";
@@ -47,6 +49,8 @@ const AppRoutes = () => {
         {/* Overview */}
         <Route path="dashboard" element={<DashboardPage />} />
         <Route path="ask"       element={<ChatSearchPage />} />
+        <Route path="messages/:conversationId?" element={<MessagesPage />} />
+        <Route path="calls"     element={<CallHistoryPage />} />
 
         {/* HR Management */}
         <Route

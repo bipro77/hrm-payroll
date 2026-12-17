@@ -19,3 +19,22 @@ services:
     container_name: redis
     ports:
       - "127.0.0.1:6379:6379"
+
+  # Calls while developing. Matches the throwaway values in application-dev.properties.
+  livekit:
+    image: livekit/livekit-server:v1.9
+    container_name: hrm-livekit-dev
+    command: ["--node-ip", "127.0.0.1"]
+    environment:
+      LIVEKIT_KEYS: "devkey: local-development-secret-not-for-production"
+      LIVEKIT_CONFIG: |
+        port: 7880
+        rtc:
+          tcp_port: 7881
+          udp_port: 7882
+        room:
+          auto_create: false
+    ports:
+      - "127.0.0.1:7880:7880"
+      - "127.0.0.1:7881:7881/tcp"
+      - "127.0.0.1:7882:7882/udp"
