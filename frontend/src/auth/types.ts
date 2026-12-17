@@ -22,6 +22,8 @@ export interface AuthResponse {
   expiresIn: number;
   username: string;
   role: Role;
+  /** True while the account still has the temporary password HR chose. */
+  mustChangePassword: boolean;
 }
 
 export interface RefreshResponse {
@@ -34,5 +36,6 @@ export interface RefreshResponse {
 export interface AuthSession {
   username: string;
   role: Role;
+  mustChangePassword?: boolean;
   expiresAt: number;
 }

@@ -1,6 +1,6 @@
 import { Navigate, useLocation } from "react-router-dom";
 import type { ReactNode } from "react";
-import { getRole, isAuthenticated } from "../auth/authStorage";
+import { getAuthSession, getRole, isAuthenticated } from "../auth/authStorage";
 import type { Role } from "../auth/types";
 
 interface Props {
@@ -17,6 +17,11 @@ export default function ProtectedRoute({ children, roles }: Props) {
 
   if (!isAuthenticated()) {
     return <Navigate to="/login" replace state={{ from: location }} />;
+  }
+
+  // A temporary password has to be replaced first; the API refuses everything else until then.
+  if (getAuthSession()?.mustChangePassword && location.pathname !== "/change-password") {
+    return <Navigate to="/change-password" replace />;
   }
 
   if (roles) {

@@ -97,7 +97,8 @@ public class AuthServiceImpl implements AuthService {
                 "Bearer",
                 jwtService.getExpirationSeconds(),
                 user.getUsername(),
-                user.getRole().name()
+                user.getRole().name(),
+                user.isMustChangePassword()
         );
     }
 
@@ -199,6 +200,7 @@ public class AuthServiceImpl implements AuthService {
         }
 
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        user.setMustChangePassword(false);
         userRepository.save(user);
         auditService.record(AuditAction.PASSWORD_CHANGED, "USER", String.valueOf(user.getId()), null);
 

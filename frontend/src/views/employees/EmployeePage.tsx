@@ -37,6 +37,8 @@ import CardTable from "../../components/CardTable";
 import { useToast } from "../../components/toast-context";
 import TableSkeleton from "../../components/TableSkeleton";
 import EmptyState from "../../components/EmptyState";
+import TemporaryPasswordField from "../../components/TemporaryPasswordField";
+import { isAcceptablePassword } from "../../utils/password";
 
 interface Employee {
   id: number;
@@ -85,6 +87,8 @@ export default function EmployeePage() {
   const [addOpen, setAddOpen] = useState(false);
   const [createAccount, setCreateAccount] = useState(true);
   const [newRole, setNewRole] = useState<Role>("EMPLOYEE");
+  const [newPassword, setNewPassword] = useState("");
+  const [accountPassword, setAccountPassword] = useState("");
   const [resendingId, setResendingId] = useState<number | null>(null);
   const [warning, setWarning] = useState("");
   const [accountFor, setAccountFor] = useState<Employee | null>(null);
@@ -186,12 +190,14 @@ export default function EmployeePage() {
     setForm(emptyForm);
     setCreateAccount(true);
     setNewRole("EMPLOYEE");
+    setNewPassword("");
     setAddOpen(true);
   };
 
   const closeAddModal = () => {
     setAddOpen(false);
     setForm(emptyForm);
+    setNewPassword("");
   };
 
   const handleAdd = async () => {
@@ -206,16 +212,11 @@ export default function EmployeePage() {
         joiningDate: form.joiningDate || undefined,
         createAccount,
         role: createAccount ? newRole : undefined,
+        temporaryPassword: createAccount ? newPassword : undefined,
       });
-      const { accountCreated, invitationSent } = res.data;
 
-      if (accountCreated && !invitationSent) {
-        setWarning(
-          "Employee and account created, but the invitation email could not be sent. " +
-            "Use the envelope button on the row to send it again."
-        );
-      } else if (accountCreated) {
-        toast.success("Employee added. An invitation email was sent so they can choose a password.");
+      if (res.data.accountCreated) {
+        toast.success("Employee added. Give them the temporary password; they must change it when they first sign in.");
       } else {
         toast.success("Employee added (no login account).");
       }
@@ -233,6 +234,7 @@ export default function EmployeePage() {
     setWarning("");
     setError("");
     setAccountRole("EMPLOYEE");
+    setAccountPassword("");
     setAccountFor(employee);
   };
 
@@ -246,17 +248,14 @@ export default function EmployeePage() {
     setWarning("");
 
     try {
-      const res = await API.post(`/employees/${accountFor.id}/account`, { role: accountRole });
+      await API.post(`/employees/${accountFor.id}/account`, {
+        role: accountRole,
+        temporaryPassword: accountPassword,
+      });
 
-      if (res.data.invitationSent) {
-        toast.success(`Account created. An invitation email was sent to ${accountFor.email}.`);
-      } else {
-        setWarning(
-          "Account created, but the invitation email could not be sent. " +
-            "Use the envelope button on the row to send it again."
-        );
-      }
+      toast.success(`Account created for ${accountFor.name}. Give them the temporary password; they must change it when they first sign in.`);
       setAccountFor(null);
+      setAccountPassword("");
       loadEmployees();
     } catch (err) {
       console.error(err);
@@ -556,7 +555,7 @@ export default function EmployeePage() {
 
           <CFormCheck
             id="add-create-account"
-            label="Create a login account and email an invitation"
+            label="Create a login account with a temporary password"
             checked={createAccount}
             onChange={(event) => setCreateAccount(event.target.checked)}
           />
@@ -574,6 +573,9 @@ export default function EmployeePage() {
               </CFormSelect>
             </div>
           )}
+          {createAccount && (
+            <TemporaryPasswordField id="add-password" value={newPassword} onChange={setNewPassword} />
+          )}
         </CModalBody>
         <CModalFooter>
           <CButton color="secondary" variant="outline" onClick={closeAddModal}>
@@ -581,7 +583,8 @@ export default function EmployeePage() {
           </CButton>
           <CButton
             color="primary"
-            disabled={saving || !form.name.trim() || !form.email.trim()}
+            disabled={saving || !form.name.trim() || !form.email.trim()
+              || (createAccount && !isAcceptablePassword(newPassword))}
             onClick={handleAdd}
           >
             {saving ? "Adding..." : "Add employee"}
@@ -596,8 +599,7 @@ export default function EmployeePage() {
         <CModalBody>
           <p>
             An account will be created for <strong>{accountFor?.name}</strong> with the login name{" "}
-            <strong>{accountFor?.email.toLowerCase()}</strong>, and an invitation email will be sent so
-            they can choose a password.
+            <strong>{accountFor?.email.toLowerCase()}</strong> and the temporary password you set below.
           </p>
           {assignableRoles.length > 1 && (
             <div>
@@ -613,13 +615,14 @@ export default function EmployeePage() {
               </CFormSelect>
             </div>
           )}
+          <TemporaryPasswordField id="account-password" value={accountPassword} onChange={setAccountPassword} />
         </CModalBody>
         <CModalFooter>
           <CButton color="secondary" variant="outline" onClick={() => setAccountFor(null)}>
             Cancel
           </CButton>
-          <CButton color="primary" disabled={saving} onClick={handleCreateAccount}>
-            {saving ? "Creating..." : "Create account and send invitation"}
+          <CButton color="primary" disabled={saving || !isAcceptablePassword(accountPassword)} onClick={handleCreateAccount}>
+            {saving ? "Creating..." : "Create account"}
           </CButton>
         </CModalFooter>
       </CModal>

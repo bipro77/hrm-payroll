@@ -54,6 +54,8 @@ class EmployeeOnboardingServiceImplTest {
     @Mock private EmailService emailService;
     @Mock private AuditService auditService;
 
+    private static final String PASSWORD = "Temp#Pass1";
+
     private EmployeeOnboardingServiceImpl service;
 
     @BeforeEach
@@ -67,7 +69,7 @@ class EmployeeOnboardingServiceImplTest {
         return OnboardEmployeeRequest.builder()
                 .name("Rahim Uddin").email("  Rahim@Example.com ")
                 .department("IT").designation("Dev").salary(new BigDecimal("50000"))
-                .createAccount(createAccount).build();
+                .createAccount(createAccount).temporaryPassword(PASSWORD).build();
     }
 
     private void stubSaves() {
@@ -82,7 +84,6 @@ class EmployeeOnboardingServiceImplTest {
             u.setId(20L);
             return u;
         });
-        when(tokenRepository.save(any(PasswordResetToken.class))).thenAnswer(inv -> inv.getArgument(0));
         when(passwordEncoder.encode(anyString())).thenReturn("hashed");
         when(roleSecurityService.canCreateRole(any(), eq(Role.EMPLOYEE))).thenReturn(true);
     }
@@ -100,7 +101,7 @@ class EmployeeOnboardingServiceImplTest {
     }
 
     @Test
-    void withAnAccountTheEmailIsTheUsernameAndThePasswordIsNotSetYet() {
+    void withAnAccountTheEmailIsTheUsernameAndTheTemporaryPasswordMustBeReplaced() {
         stubSaves();
 
         OnboardEmployeeResponse response = service.onboard(request(true));
@@ -111,41 +112,46 @@ class EmployeeOnboardingServiceImplTest {
         assertThat(user.getUsername()).isEqualTo("rahim@example.com");
         assertThat(user.getEmail()).isEqualTo("rahim@example.com");
         assertThat(user.getRole()).isEqualTo(Role.EMPLOYEE);
-        assertThat(user.isPasswordSet()).isFalse();
+        assertThat(user.getPassword()).isEqualTo("hashed");
+        assertThat(user.isPasswordSet()).isTrue();
+        assertThat(user.isMustChangePassword()).isTrue();
         assertThat(user.getEmployee().getId()).isEqualTo(10L);
+        verify(passwordEncoder).encode(PASSWORD);
         assertThat(response.accountCreated()).isTrue();
-        assertThat(response.invitationSent()).isTrue();
+        assertThat(response.invitationSent()).isFalse();
         assertThat(response.username()).isEqualTo("rahim@example.com");
-        assertThat(response.employee().getInvitationPending()).isTrue();
+        assertThat(response.employee().getInvitationPending()).isFalse();
     }
 
     @Test
-    void theInvitationLinkLastsFortyEightHoursAndIsAudited() {
+    void noEmailIsSentAndTheAuditTrailNeverHoldsThePassword() {
         stubSaves();
 
         service.onboard(request(true));
 
-        ArgumentCaptor<PasswordResetToken> token = ArgumentCaptor.forClass(PasswordResetToken.class);
-        verify(tokenRepository).save(token.capture());
-        assertThat(token.getValue().getExpiresAt())
-                .isAfter(Instant.now().plusSeconds(47 * 3600))
-                .isBefore(Instant.now().plusSeconds(49 * 3600));
-        verify(emailService).sendAccountInvitationEmail(
-                eq("rahim@example.com"), eq("Rahim Uddin"), eq(token.getValue().getToken()), eq(48L));
-        verify(auditService).record(eq(AuditAction.INVITATION_SENT), eq("USER"), eq("20"), any());
+        verifyNoInteractions(emailService, tokenRepository);
+        ArgumentCaptor<String> details = ArgumentCaptor.forClass(String.class);
+        verify(auditService, org.mockito.Mockito.atLeastOnce()).record(any(), any(), any(), details.capture());
+        assertThat(details.getAllValues()).noneMatch(d -> d != null && d.contains(PASSWORD));
     }
 
     @Test
-    void aFailedEmailKeepsTheEmployeeAndAccountAndSaysSo() {
-        stubSaves();
-        doThrow(new RuntimeException("smtp down"))
-                .when(emailService).sendAccountInvitationEmail(anyString(), anyString(), anyString(), anyLong());
+    void anAccountWithoutATemporaryPasswordIsRefusedBeforeAnythingIsSaved() {
+        OnboardEmployeeRequest req = request(true);
+        req.setTemporaryPassword("  ");
 
-        OnboardEmployeeResponse response = service.onboard(request(true));
+        assertThatThrownBy(() -> service.onboard(req)).isInstanceOf(BadRequestException.class);
+        verify(employeeRepository, never()).save(any());
+        verifyNoInteractions(userRepository);
+    }
 
-        assertThat(response.accountCreated()).isTrue();
-        assertThat(response.invitationSent()).isFalse();
-        verify(auditService, never()).record(eq(AuditAction.INVITATION_SENT), any(), any(), any());
+    @Test
+    void thePasswordIsNotNeededWhenNoAccountIsCreated() {
+        when(employeeRepository.save(any(Employee.class))).thenAnswer(inv -> inv.getArgument(0));
+        OnboardEmployeeRequest req = request(false);
+        req.setTemporaryPassword(null);
+
+        assertThat(service.onboard(req).accountCreated()).isFalse();
     }
 
     @Test
@@ -194,35 +200,28 @@ class EmployeeOnboardingServiceImplTest {
     }
 
     @Test
-    void createAccountForAnExistingEmployeeLinksItAndSendsAnInvitation() {
+    void createAccountForAnExistingEmployeeLinksItWithATemporaryPassword() {
         stubSaves();
         when(employeeRepository.findById(10L)).thenReturn(Optional.of(existingEmployee("Rahim@Example.com")));
 
-        OnboardEmployeeResponse response = service.createAccount(10L, null);
+        OnboardEmployeeResponse response = service.createAccount(10L, null, PASSWORD);
 
         ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
         verify(userRepository).save(saved.capture());
         assertThat(saved.getValue().getUsername()).isEqualTo("rahim@example.com");
         assertThat(saved.getValue().getRole()).isEqualTo(Role.EMPLOYEE);
-        assertThat(saved.getValue().isPasswordSet()).isFalse();
+        assertThat(saved.getValue().isMustChangePassword()).isTrue();
         assertThat(saved.getValue().getEmployee().getId()).isEqualTo(10L);
         assertThat(response.accountCreated()).isTrue();
-        assertThat(response.invitationSent()).isTrue();
-        verify(emailService).sendAccountInvitationEmail(eq("rahim@example.com"), eq("Rahim Uddin"), anyString(), eq(48L));
+        assertThat(response.invitationSent()).isFalse();
+        verifyNoInteractions(emailService);
         verify(employeeRepository, never()).save(any());
     }
 
     @Test
-    void createAccountKeepsTheAccountWhenTheEmailFails() {
-        stubSaves();
-        when(employeeRepository.findById(10L)).thenReturn(Optional.of(existingEmployee("rahim@example.com")));
-        doThrow(new RuntimeException("smtp down"))
-                .when(emailService).sendAccountInvitationEmail(anyString(), anyString(), anyString(), anyLong());
-
-        OnboardEmployeeResponse response = service.createAccount(10L, null);
-
-        assertThat(response.accountCreated()).isTrue();
-        assertThat(response.invitationSent()).isFalse();
+    void createAccountWithoutAPasswordIsRefused() {
+        assertThatThrownBy(() -> service.createAccount(10L, null, null)).isInstanceOf(BadRequestException.class);
+        verifyNoInteractions(userRepository);
     }
 
     @Test
@@ -230,7 +229,7 @@ class EmployeeOnboardingServiceImplTest {
         when(employeeRepository.findById(10L)).thenReturn(Optional.of(existingEmployee("rahim@example.com")));
         when(userRepository.existsByEmployee_Id(10L)).thenReturn(true);
 
-        assertThatThrownBy(() -> service.createAccount(10L, null)).isInstanceOf(DuplicateResourceException.class);
+        assertThatThrownBy(() -> service.createAccount(10L, null, PASSWORD)).isInstanceOf(DuplicateResourceException.class);
         verify(userRepository, never()).save(any());
     }
 
@@ -239,7 +238,7 @@ class EmployeeOnboardingServiceImplTest {
         when(employeeRepository.findById(10L)).thenReturn(Optional.of(existingEmployee("rahim@example.com")));
         when(userRepository.existsByEmail("rahim@example.com")).thenReturn(true);
 
-        assertThatThrownBy(() -> service.createAccount(10L, null)).isInstanceOf(DuplicateResourceException.class);
+        assertThatThrownBy(() -> service.createAccount(10L, null, PASSWORD)).isInstanceOf(DuplicateResourceException.class);
         verify(userRepository, never()).save(any());
     }
 
@@ -248,7 +247,7 @@ class EmployeeOnboardingServiceImplTest {
         String longEmail = "a".repeat(95) + "@x.com";
         when(employeeRepository.findById(10L)).thenReturn(Optional.of(existingEmployee(longEmail)));
 
-        assertThatThrownBy(() -> service.createAccount(10L, null)).isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> service.createAccount(10L, null, PASSWORD)).isInstanceOf(BadRequestException.class);
         verify(userRepository, never()).save(any());
     }
 
@@ -257,7 +256,7 @@ class EmployeeOnboardingServiceImplTest {
         when(employeeRepository.findById(10L)).thenReturn(Optional.of(existingEmployee("rahim@example.com")));
         when(roleSecurityService.canCreateRole(any(), eq(Role.ADMIN))).thenReturn(false);
 
-        assertThatThrownBy(() -> service.createAccount(10L, Role.ADMIN)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> service.createAccount(10L, Role.ADMIN, PASSWORD)).isInstanceOf(AccessDeniedException.class);
         verify(userRepository, never()).save(any());
     }
 
@@ -265,7 +264,7 @@ class EmployeeOnboardingServiceImplTest {
     void createAccountForAnUnknownEmployeeIsNotFound() {
         when(employeeRepository.findById(99L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.createAccount(99L, null)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.createAccount(99L, null, PASSWORD)).isInstanceOf(ResourceNotFoundException.class);
     }
 
     // ── resend ───────────────────────────────────────────────────────────────

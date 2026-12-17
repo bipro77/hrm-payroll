@@ -18,6 +18,8 @@ vi.mock("../../api/axios", () => ({ default: api }));
 vi.mock("../../auth/authStorage", () => ({ getRole: () => session.role }));
 
 const alice = { id: 1, name: "Alice Rahman", email: "alice@example.com", department: "Finance", salary: 50000, hasAccount: false };
+const PASSWORD = "Temp#Pass1";
+
 const bob = { id: 2, name: "Bob Khan", email: "bob@example.com", hasAccount: true, invitationPending: true };
 const carol = { id: 3, name: "Carol Das", email: "carol@example.com", hasAccount: true, invitationPending: false };
 
@@ -122,17 +124,23 @@ describe("EmployeePage", () => {
       await user.type(modal.getByLabelText("Name"), "Dina Roy");
       expect(submit).toBeDisabled();
       await user.type(modal.getByLabelText("Email (also the login name)"), "dina@example.com");
+      expect(submit).toBeDisabled();
+      await user.type(modal.getByLabelText("Temporary password"), "weak");
+      expect(submit).toBeDisabled();
+      await user.clear(modal.getByLabelText("Temporary password"));
+      await user.type(modal.getByLabelText("Temporary password"), PASSWORD);
       expect(submit).toBeEnabled();
     });
 
     it("creates the employee and an account, then reloads the list", async () => {
       const user = userEvent.setup();
-      api.post.mockResolvedValue({ data: { accountCreated: true, invitationSent: true } });
+      api.post.mockResolvedValue({ data: { accountCreated: true, invitationSent: false } });
       await renderPage();
       const modal = await openAddModal(user);
 
       await user.type(modal.getByLabelText("Name"), "Dina Roy");
       await user.type(modal.getByLabelText("Email (also the login name)"), "dina@example.com");
+      await user.type(modal.getByLabelText("Temporary password"), PASSWORD);
       await user.click(modal.getByRole("button", { name: "Add employee" }));
 
       await waitFor(() =>
@@ -143,24 +151,12 @@ describe("EmployeePage", () => {
             email: "dina@example.com",
             createAccount: true,
             role: "EMPLOYEE",
+            temporaryPassword: PASSWORD,
           }),
         ),
       );
-      expect(await screen.findByText(/An invitation email was sent/)).toBeInTheDocument();
+      expect(await screen.findByText(/Give them the temporary password/)).toBeInTheDocument();
       expect(api.get).toHaveBeenCalledTimes(2);
-    });
-
-    it("warns when the account was created but the email could not be sent", async () => {
-      const user = userEvent.setup();
-      api.post.mockResolvedValue({ data: { accountCreated: true, invitationSent: false } });
-      await renderPage();
-      const modal = await openAddModal(user);
-
-      await user.type(modal.getByLabelText("Name"), "Dina Roy");
-      await user.type(modal.getByLabelText("Email (also the login name)"), "dina@example.com");
-      await user.click(modal.getByRole("button", { name: "Add employee" }));
-
-      expect(await screen.findByText(/invitation email could not be sent/)).toBeInTheDocument();
     });
 
     it("adds an employee without a login when the account box is unticked", async () => {
@@ -171,13 +167,14 @@ describe("EmployeePage", () => {
 
       await user.type(modal.getByLabelText("Name"), "Dina Roy");
       await user.type(modal.getByLabelText("Email (also the login name)"), "dina@example.com");
-      await user.click(modal.getByLabelText("Create a login account and email an invitation"));
+      await user.click(modal.getByLabelText("Create a login account with a temporary password"));
+      expect(modal.queryByLabelText("Temporary password")).not.toBeInTheDocument();
       await user.click(modal.getByRole("button", { name: "Add employee" }));
 
       await waitFor(() =>
         expect(api.post).toHaveBeenCalledWith(
           "/employees/onboard",
-          expect.objectContaining({ createAccount: false, role: undefined }),
+          expect.objectContaining({ createAccount: false, role: undefined, temporaryPassword: undefined }),
         ),
       );
       expect(await screen.findByText("Employee added (no login account).")).toBeInTheDocument();
@@ -191,6 +188,7 @@ describe("EmployeePage", () => {
 
       await user.type(modal.getByLabelText("Name"), "Dina Roy");
       await user.type(modal.getByLabelText("Email (also the login name)"), "alice@example.com");
+      await user.type(modal.getByLabelText("Temporary password"), PASSWORD);
       await user.click(modal.getByRole("button", { name: "Add employee" }));
 
       expect(await screen.findByText("An employee with this email already exists")).toBeInTheDocument();
@@ -231,6 +229,7 @@ describe("EmployeePage", () => {
       await user.type(modal.getByLabelText("Name"), "Dina Roy");
       await user.type(modal.getByLabelText("Email (also the login name)"), "dina@example.com");
       await user.selectOptions(modal.getByLabelText("Role"), "HR_MANAGER");
+      await user.type(modal.getByLabelText("Temporary password"), PASSWORD);
       await user.click(modal.getByRole("button", { name: "Add employee" }));
 
       await waitFor(() =>
@@ -240,31 +239,27 @@ describe("EmployeePage", () => {
   });
 
   describe("create account for an existing employee", () => {
-    it("creates the account and tells HR where the invitation went", async () => {
+    it("creates the account with the temporary password HR typed", async () => {
       const user = userEvent.setup();
-      api.post.mockResolvedValue({ data: { invitationSent: true } });
+      api.post.mockResolvedValue({ data: { accountCreated: true, invitationSent: false } });
       await renderPage();
 
       await user.click(screen.getByLabelText("Create login account for Alice Rahman"));
       const modal = within(await openDialog());
       expect(modal.getByText("alice@example.com")).toBeInTheDocument();
-      await user.click(modal.getByRole("button", { name: "Create account and send invitation" }));
+      const create = modal.getByRole("button", { name: "Create account" });
+      expect(create).toBeDisabled();
+      await user.type(modal.getByLabelText("Temporary password"), PASSWORD);
+      await user.click(create);
 
-      await waitFor(() => expect(api.post).toHaveBeenCalledWith("/employees/1/account", { role: "EMPLOYEE" }));
-      expect(await screen.findByText("Account created. An invitation email was sent to alice@example.com.")).toBeInTheDocument();
+      await waitFor(() =>
+        expect(api.post).toHaveBeenCalledWith("/employees/1/account", {
+          role: "EMPLOYEE",
+          temporaryPassword: PASSWORD,
+        }),
+      );
+      expect(await screen.findByText(/Account created for Alice Rahman/)).toBeInTheDocument();
       expect(api.get).toHaveBeenCalledTimes(2);
-    });
-
-    it("warns when the invitation email failed", async () => {
-      const user = userEvent.setup();
-      api.post.mockResolvedValue({ data: { invitationSent: false } });
-      await renderPage();
-
-      await user.click(screen.getByLabelText("Create login account for Alice Rahman"));
-      const modal = within(await openDialog());
-      await user.click(modal.getByRole("button", { name: "Create account and send invitation" }));
-
-      expect(await screen.findByText(/Account created, but the invitation email could not be sent/)).toBeInTheDocument();
     });
 
     it("shows the server's message when the account cannot be created", async () => {
@@ -274,7 +269,8 @@ describe("EmployeePage", () => {
 
       await user.click(screen.getByLabelText("Create login account for Alice Rahman"));
       const modal = within(await openDialog());
-      await user.click(modal.getByRole("button", { name: "Create account and send invitation" }));
+      await user.type(modal.getByLabelText("Temporary password"), PASSWORD);
+      await user.click(modal.getByRole("button", { name: "Create account" }));
 
       expect(await screen.findByText("This employee already has a login account")).toBeInTheDocument();
     });

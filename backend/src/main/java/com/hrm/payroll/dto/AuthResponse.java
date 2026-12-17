@@ -11,4 +11,6 @@ public class AuthResponse {
     private long expiresIn;
     private String username;
     private String role;
+    /** True when the account still has the temporary password HR chose. */
+    private boolean mustChangePassword;
 }

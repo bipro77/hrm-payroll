@@ -7,6 +7,7 @@ import ProtectedRoute from "./ProtectedRoute";
 const storage = vi.hoisted(() => ({
   isAuthenticated: vi.fn<() => boolean>(),
   getRole: vi.fn<() => Role | null>(),
+  getAuthSession: vi.fn<() => { mustChangePassword?: boolean } | null>(),
 }));
 
 vi.mock("../auth/authStorage", () => storage);
@@ -17,6 +18,7 @@ function renderRoute(roles?: Role[]) {
       <Routes>
         <Route path="/login" element={<div>Login page</div>} />
         <Route path="/dashboard" element={<div>Dashboard page</div>} />
+        <Route path="/change-password" element={<div>Change password page</div>} />
         <Route
           path="/employees"
           element={
@@ -34,6 +36,8 @@ describe("ProtectedRoute", () => {
   beforeEach(() => {
     storage.isAuthenticated.mockReset();
     storage.getRole.mockReset();
+    storage.getAuthSession.mockReset();
+    storage.getAuthSession.mockReturnValue({ mustChangePassword: false });
   });
 
   it("sends a signed-out visitor to the login page", () => {
@@ -61,6 +65,14 @@ describe("ProtectedRoute", () => {
     storage.getRole.mockReturnValue("EMPLOYEE");
     renderRoute(["HR_MANAGER", "ADMIN"]);
     expect(screen.getByText("Dashboard page")).toBeInTheDocument();
+    expect(screen.queryByText("Employees page")).not.toBeInTheDocument();
+  });
+
+  it("sends a user who still has a temporary password to change it first", () => {
+    storage.isAuthenticated.mockReturnValue(true);
+    storage.getAuthSession.mockReturnValue({ mustChangePassword: true });
+    renderRoute();
+    expect(screen.getByText("Change password page")).toBeInTheDocument();
     expect(screen.queryByText("Employees page")).not.toBeInTheDocument();
   });
 
