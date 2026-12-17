@@ -1,6 +1,7 @@
 package com.hrm.payroll.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.mapping.PropertyReferenceException;
 import org.springframework.http.HttpHeaders;
@@ -190,7 +191,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleAll(
             Exception ex,
-            HttpServletRequest request) {
+            HttpServletRequest request,
+            HttpServletResponse response) {
+        // A live event stream (SSE) has already told the client it is text/event-stream, so a JSON
+        // error cannot be written to it. This happens normally when the browser goes away or the
+        // token expires mid-stream; there is nothing left to send, and no need for a stack trace.
+        String contentType = response.getContentType();
+        if (contentType != null && contentType.startsWith("text/event-stream")) {
+            log.debug("Event stream on {} ended: {}", request.getRequestURI(), ex.getMessage());
+            return null;
+        }
         log.error("Unhandled exception on {} {}: {}", request.getMethod(), request.getRequestURI(), ex.getMessage(), ex);
         return build(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_SERVER_ERROR", "Something went wrong");
     }

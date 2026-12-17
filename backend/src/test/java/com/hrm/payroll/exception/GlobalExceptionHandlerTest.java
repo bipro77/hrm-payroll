@@ -1,6 +1,7 @@
 package com.hrm.payroll.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.HttpMethod;
@@ -73,6 +74,27 @@ class GlobalExceptionHandlerTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
         assertThat(response.getBody().getError()).isEqualTo("UNSUPPORTED_MEDIA_TYPE");
+    }
+
+    @Test
+    void anUnexpectedErrorOnAnEventStreamWritesNothing() {
+        HttpServletResponse stream = mock(HttpServletResponse.class);
+        when(stream.getContentType()).thenReturn("text/event-stream");
+
+        ResponseEntity<ErrorResponse> response =
+                handler.handleAll(new IllegalStateException("client went away"), request, stream);
+
+        // A JSON body cannot be written to an event stream, so none is returned.
+        assertThat(response).isNull();
+    }
+
+    @Test
+    void anUnexpectedErrorElsewhereStaysAnInternalServerError() {
+        ResponseEntity<ErrorResponse> response = handler.handleAll(
+                new IllegalStateException("boom"), request, mock(HttpServletResponse.class));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
+        assertThat(response.getBody().getMessage()).isEqualTo("Something went wrong");
     }
 
     @SuppressWarnings("unused")
