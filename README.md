@@ -307,6 +307,41 @@ Then `docker compose up -d --build`.
 
 Every signed-in user has a **My Profile** page (`GET /api/profile`): their account and, when one is linked, their employee record. Anyone can add or remove their own picture (`GET`, `PUT`, `DELETE /api/profile/photo`; JPEG or PNG, stored as a 256-pixel JPEG without the original's metadata), and initials show until they do. Employees can change their own phone, address and emergency contact (`PUT /api/profile/contact`) and nothing else; name, department, salary and the rest stay with HR. A change is written to the audit log without the details themselves.
 
+### Messages and calls
+
+Signed-in users can message each other one to one or in groups, send files up to 5 MB, and make audio and video calls with screen sharing. Messages, files and calls are end-to-end encrypted.
+
+**How the encryption works**
+
+- Each user's browser creates an ECDH P-256 key pair when they first sign in. The server keeps the private key only after the browser has encrypted it with a key derived from the user's sign-in password (PBKDF2-SHA256, 600,000 rounds), so signing in on any browser opens the messages with no extra passphrase. Changing the password re-locks the key with the new one automatically. If an administrator or "forgot password" resets the password, the old key can no longer be opened: the user starts again with new keys and earlier messages are lost.
+- Because the server also receives the password at sign-in, a malicious or compromised server could open the stored key. This design protects messages against a stolen database or backup, not against the server operator.
+- Each conversation has an AES-256-GCM key, wrapped separately for every member. It is replaced when someone joins, leaves or resets their keys. People added later cannot read earlier messages.
+- Calls use LiveKit frame encryption with a key derived from the conversation key. A browser that cannot encrypt is not allowed into a call.
+- Signing out removes the private key and the push subscription from that browser. Signing in puts the key back.
+
+**What it does not protect**
+
+- The server knows who talks to whom, when and for how long, and the sizes of messages and files.
+- Public keys are handed out by the server. Compare safety numbers (Info in a conversation) to rule out a substituted key.
+- The web application itself is served by the same server, so whoever controls the server could serve altered code.
+- It has not had an independent security audit.
+
+**Turning on calls** (messaging works without this). Add to `.env`:
+
+```
+COMPOSE_PROFILES=calls
+LIVEKIT_API_KEY=choose-a-name
+LIVEKIT_API_SECRET=at-least-32-random-characters
+```
+
+Open these ports to the internet, in the cloud firewall and on the host: **7881/tcp**, **7882/udp** and **3478/udp**. The site must be served over HTTPS. Browsers reach LiveKit at `/livekit/` on the site's own address; a proxy in front of the bundled nginx must forward WebSocket upgrades. For a test on one machine also set `LIVEKIT_USE_EXTERNAL_IP=false`.
+
+**Notifications while the app is closed** (optional). Create keys with `npx web-push generate-vapid-keys` and set `PUSH_PUBLIC_KEY`, `PUSH_PRIVATE_KEY` and `PUSH_SUBJECT` (a `mailto:` address). The notification never contains message text. A closed app shows a notification but does not ring like a phone; on iPhone the site must first be added to the Home Screen.
+
+**Local development:** `docker compose -f docker-compose.dev.yml up -d` also starts LiveKit, and the `dev` profile is already configured for it.
+
+One backend instance is assumed: live updates are held in memory.
+
 ### AI payslip explanation
 
 A finalised or paid payslip has an **Explain this payslip** button (`GET /api/payroll/{id}/explanation`, same access rules as the payslip). Java calculates every figure, including the change since last month. Without AI it shows that text as it is; with AI, Google Gemini rewords it.
@@ -445,6 +480,21 @@ The trail is read-only through the API. There is no endpoint to change or delete
 Errors use one JSON shape from the global handler, and the security layer uses the same shape for 401 and 403 responses.
 
 ---
+
+### Messages and calls
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET/PUT | `/api/messaging/keys/me` | Own key backup |
+| GET | `/api/messaging/contacts` | People who can be contacted |
+| GET/POST | `/api/messaging/conversations` | List and create conversations |
+| POST | `/api/messaging/conversations/{id}/keys` | Store a new wrapped conversation key |
+| GET/POST | `/api/messaging/conversations/{id}/messages` | Read and send encrypted messages |
+| PUT/DELETE | `/api/messaging/messages/{id}` | Edit or delete an own message |
+| POST | `/api/calls`, `/api/calls/{id}/join\|decline\|leave` | Calls |
+| GET | `/api/calls`, `/api/calls/live` | History and running calls |
+| GET | `/api/events` | Server-sent events |
+| GET/POST | `/api/push/config\|subscribe\|unsubscribe` | Web Push |
 
 ## Security
 
