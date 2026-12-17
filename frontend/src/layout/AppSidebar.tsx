@@ -13,6 +13,8 @@ import { MANAGER_ROLES } from "../auth/types";
 import Logo from "../components/Logo";
 import {
   cilBeachAccess,
+  cilChatBubble,
+  cilPhone,
   cilSearch,
   cilCalendar,
   cilClock,
@@ -26,6 +28,7 @@ import {
   cilUser,
 } from "@coreui/icons";
 import CIcon from "@coreui/icons-react";
+import { useMessaging } from "../messaging/context";
 
 interface AppSidebarProps {
   visible: boolean;
@@ -55,6 +58,7 @@ function SidebarLink({ to, children }: { to: string; children: React.ReactNode }
 
 const AppSidebar = ({ visible, onVisibleChange }: AppSidebarProps) => {
   const role = getRole();
+  const { unread } = useMessaging();
   const isManager = role !== null && MANAGER_ROLES.includes(role);
 
   return (
@@ -82,6 +86,11 @@ const AppSidebar = ({ visible, onVisibleChange }: AppSidebarProps) => {
         <CNavTitle>Overview</CNavTitle>
         <SidebarLink to="/dashboard"><CIcon icon={cilSpeedometer} customClassName="nav-icon" />Dashboard</SidebarLink>
         <SidebarLink to="/ask"><CIcon icon={cilSearch} customClassName="nav-icon" />Ask PayCore</SidebarLink>
+        <SidebarLink to="/messages">
+          <CIcon icon={cilChatBubble} customClassName="nav-icon" />Messages
+          {unread > 0 && <span className="badge bg-primary ms-auto">{unread}</span>}
+        </SidebarLink>
+        <SidebarLink to="/calls"><CIcon icon={cilPhone} customClassName="nav-icon" />Calls</SidebarLink>
 
         {/* ── HR Management (managers only) ─────────────────────── */}
         {isManager && (
