@@ -24,6 +24,7 @@ export default function MessagingProvider({ children }: { children: ReactNode })
   const toast = useToast();
   const [status, setStatus] = useState<SecureStatus>("loading");
   const [me, setMe] = useState<Me | null>(null);
+  const [autoError, setAutoError] = useState<string | null>(null);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [liveCalls, setLiveCalls] = useState<Call[]>([]);
   const [dismissed, setDismissed] = useState<number[]>([]);
@@ -62,7 +63,9 @@ export default function MessagingProvider({ children }: { children: ReactNode })
     clearKeyCache();
     setMe({ username, ...local });
     setStatus("ready");
-    await reload();
+    // The list is not part of having keys. If it cannot be fetched now, the page shows that on its
+    // own; it must not send the user back to the key screen.
+    reload().catch(() => {});
   }, [reload]);
 
   const unlock = useCallback(async (password: string) => {
@@ -104,8 +107,11 @@ export default function MessagingProvider({ children }: { children: ReactNode })
         } else if (password) {
           try {
             await (stored ? unlock(password) : setUp(password));
-          } catch {
-            if (!cancelled) setStatus(stored ? "locked" : "setup");
+          } catch (err) {
+            if (!cancelled) {
+              setAutoError(getApiErrorMessage(err, err instanceof Error ? err.message : "Something went wrong"));
+              setStatus(stored ? "locked" : "setup");
+            }
           }
         } else {
           setStatus(stored ? "locked" : "setup");
@@ -216,6 +222,7 @@ export default function MessagingProvider({ children }: { children: ReactNode })
   const value = useMemo<MessagingApi>(() => ({
     status,
     me,
+    autoError,
     conversations,
     unread: conversations.reduce((total, c) => total + c.unread, 0),
     update: (conversation) =>
@@ -233,7 +240,7 @@ export default function MessagingProvider({ children }: { children: ReactNode })
     },
     startCall,
     joinCall,
-  }), [status, me, conversations, reload, setUp, unlock, startCall, joinCall]);
+  }), [status, me, autoError, conversations, reload, setUp, unlock, startCall, joinCall]);
 
   return (
     <MessagingContext.Provider value={value}>

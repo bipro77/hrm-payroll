@@ -9,7 +9,7 @@ import { useMessaging } from "../../messaging/context";
  * (the password was reset by an administrator or through "forgot password").
  */
 export default function KeySetup() {
-  const { status, setUp, unlock } = useMessaging();
+  const { status, setUp, unlock, autoError } = useMessaging();
   const [password, setPassword] = useState("");
   const [understood, setUnderstood] = useState(false);
   const [resetting, setResetting] = useState(false);
@@ -41,6 +41,11 @@ export default function KeySetup() {
         {resetting && (
           <CAlert color="warning" className="small">
             Starting again means your earlier messages can no longer be read.
+          </CAlert>
+        )}
+        {autoError && !error && !resetting && (
+          <CAlert color="warning" className="small">
+            Your keys could not be opened automatically when you signed in: {autoError}
           </CAlert>
         )}
         {error && <CAlert color="danger">{error}</CAlert>}
