@@ -1,5 +1,4 @@
 import { CCard, CCardBody, CCardHeader, CCol, CRow } from "@coreui/react";
-import { formatMoney } from "../../utils/format";
 
 export interface DashboardSummary {
   attendance: { date: string; present: number; workingDay: boolean }[];
@@ -11,6 +10,8 @@ interface Bar {
   label: string;
   value: number;
   text: string;
+  /** What a screen reader says when the visible text is only a symbol. */
+  spoken?: string;
   muted?: boolean;
 }
 
@@ -27,7 +28,7 @@ function BarChart({ title, bars }: { title: string; bars: Bar[] }) {
       <CCardBody>
         <ul className="bar-chart list-unstyled mb-0" aria-label={title}>
           {bars.map((bar) => (
-            <li key={bar.key} aria-label={`${bar.label}: ${bar.text}`}>
+            <li key={bar.key} aria-label={`${bar.label}: ${bar.spoken ?? bar.text}`}>
               <span className="bar-value" aria-hidden="true">{bar.text}</span>
               <span className="bar-track" aria-hidden="true">
                 <span
@@ -68,7 +69,8 @@ export default function DashboardCharts({ summary }: { summary: DashboardSummary
     key: `${row.year}-${row.month}`,
     label: MONTHS[row.month - 1],
     value: row.netTotal,
-    text: row.netTotal === 0 ? formatMoney(0, true) : compact.format(row.netTotal),
+    text: row.netTotal === 0 ? "—" : compact.format(row.netTotal),
+    spoken: row.netTotal === 0 ? "no payroll" : undefined,
   }));
 
   return (

@@ -26,7 +26,7 @@ import StatusBadge from "../../components/StatusBadge";
 import { formatDate } from "../../utils/format";
 import DashboardCharts, { type DashboardSummary } from "./DashboardCharts";
 import { getAuthSession, getRole } from "../../auth/authStorage";
-import type { Role } from "../../auth/types";
+import { ROLE_LABELS, type Role } from "../../auth/types";
 import CardTable from "../../components/CardTable";
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -48,13 +48,6 @@ interface RecentLeave {
 }
 
 // ── Constants ────────────────────────────────────────────────────────────────
-
-const ROLE_LABELS: Record<Role, string> = {
-  SUPER_ADMIN: "Super Admin",
-  ADMIN: "Admin",
-  HR_MANAGER: "HR Manager",
-  EMPLOYEE: "Employee",
-};
 
 const MANAGER_ROLES: Role[] = ["SUPER_ADMIN", "ADMIN", "HR_MANAGER"];
 

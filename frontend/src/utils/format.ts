@@ -1,11 +1,11 @@
 /** One place for how money and dates are shown, so every page reads the same way. */
 
-export function formatMoney(amount: number | null | undefined, wholeWhenPossible = false): string {
+export function formatMoney(amount: number | null | undefined): string {
   if (amount === null || amount === undefined) return "—";
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",
-    minimumFractionDigits: wholeWhenPossible && Number.isInteger(amount) ? 0 : 2,
+    minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(amount);
 }
