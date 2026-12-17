@@ -6,6 +6,7 @@ import { getApiErrorMessage } from "../../api/errors";
 import { useToast } from "../../components/toast-context";
 import { formatDate, formatMoney } from "../../utils/format";
 import PhotoPicker from "./PhotoPicker";
+import { ROLE_LABELS, type Role } from "../../auth/types";
 
 interface Contact {
   phone: string | null;
@@ -115,7 +116,7 @@ export default function ProfilePage() {
               <Details rows={[
                 ["Username", profile.username],
                 ["Email", profile.email],
-                ["Role", profile.role.replace("_", " ")],
+                ["Role", ROLE_LABELS[profile.role as Role]],
               ]} />
               <Link to="/change-password">Change password</Link>
             </CCardBody>

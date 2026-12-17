@@ -17,14 +17,7 @@ import HeaderSearch from "./HeaderSearch";
 import HeaderAvatar from "./HeaderAvatar";
 import { logout } from "../auth/authService";
 import { getAuthSession } from "../auth/authStorage";
-import type { Role } from "../auth/types";
-
-const roleLabels: Record<Role, string> = {
-  SUPER_ADMIN: "Super Admin",
-  ADMIN: "Admin",
-  HR_MANAGER: "HR Manager",
-  EMPLOYEE: "Employee",
-};
+import { ROLE_LABELS } from "../auth/types";
 
 interface AppHeaderProps {
   onSidebarToggle: () => void;
@@ -33,7 +26,7 @@ interface AppHeaderProps {
 const AppHeader = ({ onSidebarToggle }: AppHeaderProps) => {
   const navigate = useNavigate();
   const session = getAuthSession();
-  const roleLabel = session ? roleLabels[session.role] : "Unknown";
+  const roleLabel = session ? ROLE_LABELS[session.role] : "Unknown";
 
   const handleLogout = async () => {
     try {
@@ -56,6 +49,8 @@ const AppHeader = ({ onSidebarToggle }: AppHeaderProps) => {
           <CIcon icon={cilMenu} size="lg" />
         </CHeaderToggler>
 
+        {/* Keeps the phone search icon beside the other controls instead of mid-header. */}
+        <div className="d-lg-none flex-grow-1" />
         <HeaderSearch />
 
         <CHeaderNav className="ms-auto align-items-center gap-2">

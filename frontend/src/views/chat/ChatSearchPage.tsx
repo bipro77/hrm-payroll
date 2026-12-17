@@ -66,6 +66,7 @@ export default function ChatSearchPage() {
       {available && (
         <CCard>
           <CCardBody>
+            <div className="small text-muted mb-2">Try asking</div>
             <div className="d-flex flex-wrap gap-2 mb-3">
               {examples.map((example) => (
                 <CButton key={example} color="primary" variant="outline" size="sm"

@@ -394,7 +394,7 @@ export default function EmployeePage() {
                         <CTableDataCell>{emp.email}</CTableDataCell>
                         <CTableDataCell>{emp.department || "-"}</CTableDataCell>
                         <CTableDataCell>{emp.designation || "-"}</CTableDataCell>
-                        <CTableDataCell className="text-end">{formatMoney(emp.salary, true)}</CTableDataCell>
+                        <CTableDataCell className="text-end">{formatMoney(emp.salary)}</CTableDataCell>
                         <CTableDataCell className="text-nowrap">{formatDate(emp.joiningDate)}</CTableDataCell>
                         <CTableDataCell>
                           {!emp.hasAccount && <CBadge color="secondary">No account</CBadge>}
