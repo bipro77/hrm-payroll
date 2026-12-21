@@ -61,7 +61,7 @@ class GlobalExceptionHandlerTest {
     @Test
     void unknownPathReturns404NotA500() {
         ResponseEntity<ErrorResponse> response = handler.handleNoResource(
-                new NoResourceFoundException(HttpMethod.GET, "api/nothing"), request);
+                new NoResourceFoundException(HttpMethod.GET, "/api/nothing", "api/nothing"), request);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(response.getBody().getError()).isEqualTo("NOT_FOUND");

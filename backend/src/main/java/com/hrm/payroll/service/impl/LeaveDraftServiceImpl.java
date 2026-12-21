@@ -1,8 +1,8 @@
 package com.hrm.payroll.service.impl;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.hrm.payroll.config.LeaveRules;
 import com.hrm.payroll.dto.LeaveDraftResponse;
 import com.hrm.payroll.enums.LeaveType;
@@ -87,7 +87,7 @@ public class LeaveDraftServiceImpl implements LeaveDraftService {
             }
             // The reason stays in the employee's words; the model does not rewrite it.
             return new LeaveDraftResponse(type(json.path("leaveType")), start, end, sentence);
-        } catch (JsonProcessingException | DateTimeParseException e) {
+        } catch (JacksonException | DateTimeParseException e) {
             throw new BadRequestException(NOT_UNDERSTOOD);
         }
     }
@@ -98,12 +98,12 @@ public class LeaveDraftServiceImpl implements LeaveDraftService {
     }
 
     private static LocalDate date(JsonNode node) {
-        return node.isTextual() ? LocalDate.parse(node.asText()) : null;
+        return node.isString() ? LocalDate.parse(node.asString()) : null;
     }
 
     private static LeaveType type(JsonNode node) {
         return Arrays.stream(LeaveType.values())
-                .filter(type -> type.name().equals(node.asText()))
+                .filter(type -> type.name().equals(node.asString()))
                 .findFirst()
                 .orElse(null);
     }

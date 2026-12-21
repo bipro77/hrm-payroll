@@ -1,6 +1,6 @@
 package com.hrm.payroll.service.impl;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import com.hrm.payroll.config.AiProperties;
 import com.hrm.payroll.service.AiTextGenerator;
 import lombok.extern.slf4j.Slf4j;
@@ -139,7 +139,7 @@ public class GeminiTextGenerator implements AiTextGenerator {
             return Optional.empty();
         }
         JsonNode candidate = response.path("candidates").path(0);
-        String finishReason = candidate.path("finishReason").asText();
+        String finishReason = candidate.path("finishReason").asString();
         if (!"STOP".equals(finishReason)) {
             log.warn("Gemini gave no complete answer (finishReason={})", finishReason);
             return Optional.empty();
@@ -147,7 +147,7 @@ public class GeminiTextGenerator implements AiTextGenerator {
         StringBuilder text = new StringBuilder();
         for (JsonNode part : candidate.path("content").path("parts")) {
             if (!part.path("thought").asBoolean(false)) {
-                text.append(part.path("text").asText());
+                text.append(part.path("text").asString());
             }
         }
         return Optional.of(text.toString().strip()).filter(answer -> !answer.isEmpty());
