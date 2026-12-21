@@ -37,15 +37,29 @@ It is built as a modular monolith: one deployable backend, organised by feature 
 
 ## Screenshots
 
-| Sign in | Dashboard |
-|---|---|
-| ![Sign-in page](docs/screenshots/0-login.png) | ![HR dashboard with attendance and payroll charts](docs/screenshots/1-dashboard.png) |
+Every screen has a light and a dark theme. The moon and sun button in the header switches between them, and the choice is remembered.
 
-| Attendance | Payroll |
+| Landing page | Landing page, dark |
 |---|---|
-| ![Attendance summary](docs/screenshots/3-attendance.png) | ![Payroll list](docs/screenshots/4-payroll.png) |
+| ![Landing page with Try as HR and Try as Employee buttons](docs/screenshots/landing.png) | ![Landing page in the dark theme](docs/screenshots/landing-dark.png) |
 
-<p><img src="docs/screenshots/5-payslip.png" alt="Sample payslip PDF" width="420"></p>
+| Dashboard | Dashboard, dark |
+|---|---|
+| ![HR dashboard with attendance and payroll charts](docs/screenshots/dashboard.png) | ![HR dashboard in the dark theme](docs/screenshots/dashboard-dark.png) |
+
+| Employees | Attendance, dark |
+|---|---|
+| ![Employee list with search and login status](docs/screenshots/employees.png) | ![Manage Attendance tab listing every employee's attendance, dark theme](docs/screenshots/attendance-dark.png) |
+
+| Payroll | Leave, dark |
+|---|---|
+| ![Payroll list with gross, deductions and net pay](docs/screenshots/payroll.png) | ![Leave requests with approve and reject actions, dark theme](docs/screenshots/leave-dark.png) |
+
+| Sign in, dark | Payslip PDF |
+|---|---|
+| ![Sign-in page in the dark theme with demo buttons](docs/screenshots/login-dark.png) | <img src="docs/screenshots/payslip.png" alt="Sample payslip PDF" width="420"> |
+
+The screenshots show the public demo's invented data.
 
 ---
 
@@ -540,7 +554,7 @@ Current tests:
 - `QueryIntegrationTest`: repository queries on real PostgreSQL (attendance filters, audit search, token-family revocation)
 - `SecurityAuditIntegrationTest`: end-to-end security flows through the HTTP stack (audit access rules, failed-login auditing, token reuse, change-password, privileged-read auditing)
 
-The integration tests use [Testcontainers](https://testcontainers.com), so **Docker must be running**. They start their own PostgreSQL and Redis, never read your `.env`, and need no manual database. Without Docker they are skipped, not failed. The first run downloads the container images. CI must provide Docker.
+The integration tests use [Testcontainers](https://testcontainers.com), so **Docker must be running**. They start their own PostgreSQL and Redis, never read your `.env`, and need no manual database. Without Docker they are skipped, not failed. The first run downloads the container images. In CI the GitHub runner provides Docker, so they run there on every push and pull request.
 
 ### Frontend tests
 
@@ -567,7 +581,7 @@ Coverage is still low. Attendance and the security filters need more tests (see 
 
 These are known gaps in the current code. They are listed here so that deployers can make an informed decision.
 
-1. **Baseline migration was hand-derived.** The schema lives in `backend/src/main/resources/db/migration` (Flyway, `V1__baseline_schema.sql`), written from the entity mappings. The integration tests now apply every migration to an empty PostgreSQL 16 and validate it against the entities, but they run only where Docker is available. Until CI runs them, run the tests before every deploy. Every later schema change needs a new `V<n>__` file.
+1. **Baseline migration was hand-derived.** The schema lives in `backend/src/main/resources/db/migration` (Flyway, `V1__baseline_schema.sql`), written from the entity mappings. The integration tests apply every migration to an empty PostgreSQL 16 and validate it against the entities. CI runs them on every push and pull request, and a push to `main` deploys only after they pass. Locally they need Docker and are skipped without it. Every later schema change needs a new `V<n>__` file.
 2. **The development compose file uses a default password.** `docker-compose.dev.yml` is for local use only. It publishes PostgreSQL and Redis on `127.0.0.1` only. Production compose does not publish them.
 3. **The audit trail has no retention or export policy.** Entries are kept forever and can be browsed or filtered, but not exported. Reads by ordinary employees of their own data are intentionally not logged.
 4. **The working calendar is global and static.** One weekend and one holiday list (from configuration, needing a restart) apply to everyone. Holidays per branch or employee, and a screen for HR to maintain holidays, are not supported. Half-day leave is not supported either.
@@ -590,7 +604,7 @@ These are known gaps in the current code. They are listed here so that deployers
 
 **Quality and operations**
 - [x] Flyway migrations, with `validate` against the migrated schema
-- [x] Verify the V1 baseline against a live PostgreSQL 16 (integration tests with Testcontainers; running them in CI is still open)
+- [x] Verify the V1 baseline against a live PostgreSQL 16 (integration tests with Testcontainers, run in CI)
 - [ ] Tests for attendance, leave, payroll and security filters
 - [ ] OpenAPI / Swagger documentation
 - [x] CI pipeline with GitHub Actions (build, test, container image). Branch protection on `main` must still be switched on in GitHub, see Continuous integration
